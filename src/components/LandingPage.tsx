@@ -58,12 +58,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
             <div className="lg:col-span-7 flex flex-col justify-center">
-              <div className="flex items-center gap-3 mb-6 text-xs text-neutral-400">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 text-xs text-neutral-400">
                 <img
                   src={BRAND_ASSETS.logo}
                   alt="Emblème UAWB"
                   referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded object-cover border border-white/15"
+                  className="w-8 h-8 rounded object-cover border border-white/15 shrink-0"
                 />
                 <span>Union des Acteurs du WiFi de Bondoukou</span>
                 <span aria-hidden="true">·</span>
@@ -85,15 +85,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('inscription')}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg bg-[#FF8A00] text-[#050505] font-semibold text-sm hover:bg-[#ff9c26] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[48px]"
+                  className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 py-3.5 rounded-lg bg-[#FF8A00] text-[#050505] font-semibold text-sm hover:bg-[#ff9c26] transition-colors whitespace-normal sm:whitespace-nowrap text-center cursor-pointer min-h-[48px]"
                 >
                   REJOINDRE LA PLATEFORME
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('espace')}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg border border-white/25 text-white font-semibold text-sm hover:bg-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[48px]"
+                  className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 py-3.5 rounded-lg border border-white/25 text-white font-semibold text-sm hover:bg-white/10 transition-colors whitespace-normal sm:whitespace-nowrap text-center cursor-pointer min-h-[48px]"
                 >
                   ACCÉDER À MON ESPACE
                 </button>

@@ -434,8 +434,8 @@ export const AnapciwiSpace: React.FC<AnapciwiSpaceProps> = ({
         </div>
 
         {shareUrl && (
-          <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 text-xs">
-            <span className="font-mono truncate text-neutral-700">{shareUrl}</span>
+          <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 flex items-center justify-between gap-3 text-xs min-w-0">
+            <span className="font-mono truncate min-w-0 flex-1 text-neutral-700">{shareUrl}</span>
             <button
               type="button"
               onClick={() => void navigator.clipboard.writeText(shareUrl)}

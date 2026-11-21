@@ -485,14 +485,14 @@ const MainShell: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#050505]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-[#FFFFFF] text-[#050505]">
       {/* Google Maps Tier 2 Quota Exceeded Sticky Banner */}
       {quotaExceeded && (
         <div
           role="alert"
           className="no-print sticky top-0 z-50 bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
             <span>
               Service Google Maps temporairement limité (quota ou clé API de démonstration). Certaines fonctionnalités cartographiques avancées peuvent être indisponibles ; les formulaires et coordonnées manuelles restent opérationnels.
@@ -511,7 +511,7 @@ const MainShell: React.FC = () => {
 
       <TopBar activeSection={activeSection} onNavigate={handleNavigate} />
 
-      <main className="flex-1">
+      <main className="flex-1 w-full max-w-full overflow-x-clip">
         {activeSection === 'accueil' && (
           <LandingPage
             stats={stats}

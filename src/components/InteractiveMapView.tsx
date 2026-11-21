@@ -599,7 +599,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
 
       {/* Map + Details Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8 min-w-0">
           {apiKey ? (
             <div className="w-full h-[460px] sm:h-[540px] rounded-xl overflow-hidden border border-neutral-300 bg-neutral-100">
               <GoogleMapView

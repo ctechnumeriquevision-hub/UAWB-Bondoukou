@@ -38,21 +38,21 @@ export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => 
   };
 
   return (
-    <header className="no-print sticky top-0 z-40 bg-[#050505] text-white border-b border-white/10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <header className="no-print sticky top-0 z-40 w-full max-w-full bg-[#050505] text-white border-b border-white/10">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
         {/* Zone 1: Brand mark & single-line wordmark */}
         <button
           type="button"
           onClick={() => handleNav('accueil')}
-          className="flex items-center gap-3 text-left whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8A00] rounded"
+          className="flex items-center gap-2 sm:gap-3 text-left min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8A00] rounded"
         >
           <img
             src={BRAND_ASSETS.logo}
             alt="Logo Union des Acteurs du WiFi de Bondoukou"
             referrerPolicy="no-referrer"
-            className="w-9 h-9 rounded-md object-cover border border-white/15 shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-md object-cover border border-white/15 shrink-0"
           />
-          <span className="font-display font-bold text-base tracking-tight text-white whitespace-nowrap shrink-0">
+          <span className="font-display font-bold text-sm sm:text-base tracking-tight text-white truncate">
             UAWB Bondoukou
           </span>
         </button>
@@ -79,11 +79,11 @@ export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => 
         </nav>
 
         {/* Zone 3: Single Primary CTA + Mobile drawer toggle */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={() => handleNav(firebaseUser ? 'espace' : 'inscription')}
-            className="px-4 py-2 rounded-lg bg-[#FF8A00] text-[#050505] text-xs sm:text-sm font-semibold hover:bg-[#ff9c26] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+            className="px-3 sm:px-4 py-2 rounded-lg bg-[#FF8A00] text-[#050505] text-xs sm:text-sm font-semibold hover:bg-[#ff9c26] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
           >
             {firebaseUser ? 'Mon espace' : 'Rejoindre UAWB'}
           </button>
