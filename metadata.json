@@ -1,0 +1,6 @@
+{
+  "name": "UAWB — Union des Acteurs du WiFi de Bondoukou",
+  "description": "Plateforme numérique de recensement, de cartographie interactive et de coordination des acteurs du Wi-Fi de proximité à Bondoukou et en Côte d'Ivoire.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

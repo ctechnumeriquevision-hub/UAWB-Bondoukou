@@ -1,0 +1,615 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'ctechnumeriquevision@gmail.com';
+    }
+
+    function hasAdminDoc() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminRole() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (hasAdminDoc() && adminRole() == 'super_admin');
+    }
+
+    function isAdmin() {
+      return isBootstrappedSuperAdmin() || (hasAdminDoc() && adminRole() in ['super_admin', 'local_admin']);
+    }
+
+    function isAnapciwiRep() {
+      return hasAdminDoc() && adminRole() == 'anapciwi_rep';
+    }
+
+    function isOwnerUid(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'assignedCity', 'grantedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'assignedCity', 'grantedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['super_admin', 'local_admin', 'anapciwi_rep']
+        && data.assignedCity is string && data.assignedCity.size() >= 2 && data.assignedCity.size() <= 80
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTerritory(data) {
+      return data.keys().hasAll(['id', 'region', 'city', 'unionName', 'unionCode', 'quartiers', 'centerLat', 'centerLng', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'region', 'city', 'commune', 'unionName', 'unionCode', 'quartiers', 'centerLat', 'centerLng', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && (!('commune' in data) || (data.commune is string && data.commune.size() <= 80))
+        && data.unionName is string && data.unionName.size() >= 3 && data.unionName.size() <= 120
+        && data.unionCode is string && data.unionCode.size() >= 2 && data.unionCode.size() <= 24
+        && data.quartiers is list && data.quartiers.size() <= 60
+        && (data.quartiers.size() == 0 || (data.quartiers[0] is string && data.quartiers[0].size() <= 80))
+        && data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90
+        && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActorPublic(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'businessName', 'region', 'city', 'quartier', 'unionId', 'experienceYears', 'hasStation', 'stationCountDeclared', 'ownershipRole', 'anapciwiStatus', 'accountStatus', 'role', 'consentShareAnapciwi', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'businessName', 'region', 'city', 'commune', 'quartier', 'unionId', 'experienceYears', 'hasStation', 'stationCountDeclared', 'ownershipRole', 'anapciwiStatus', 'accountStatus', 'role', 'consentShareAnapciwi', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && (!('commune' in data) || (data.commune is string && data.commune.size() <= 80))
+        && data.quartier is string && data.quartier.size() >= 2 && data.quartier.size() <= 80
+        && isValidId(data.unionId)
+        && data.experienceYears in ['moins_1_an', '1_3_ans', '3_5_ans', 'plus_5_ans']
+        && data.hasStation is bool
+        && data.stationCountDeclared is number && data.stationCountDeclared >= 0 && data.stationCountDeclared <= 100
+        && data.ownershipRole in ['proprietaire', 'responsable', 'les_deux']
+        && data.anapciwiStatus in ['membre_declare', 'membre_verifie', 'en_cours', 'non_membre']
+        && data.accountStatus in ['pending_verification', 'verified', 'suspended']
+        && data.role in ['member', 'local_admin', 'super_admin', 'anapciwi_rep']
+        && data.consentShareAnapciwi is bool
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActorPrivate(data) {
+      return data.keys().hasAll(['ownerUid', 'whatsappPhone', 'sensitizationStatus', 'consentDataCollection', 'consentShareAnapciwi', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'whatsappPhone', 'proPhone', 'email', 'photoUrl', 'anapciwiMemberNumber', 'anapciwiProofUrl', 'sensitizationStatus', 'consentDataCollection', 'consentShareAnapciwi', 'consentTimestamp', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.whatsappPhone is string && data.whatsappPhone.size() >= 6 && data.whatsappPhone.size() <= 32
+        && (!('proPhone' in data) || (data.proPhone is string && data.proPhone.size() <= 32))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500000))
+        && (!('anapciwiMemberNumber' in data) || (data.anapciwiMemberNumber is string && data.anapciwiMemberNumber.size() <= 64))
+        && (!('anapciwiProofUrl' in data) || (data.anapciwiProofUrl is string && data.anapciwiProofUrl.size() <= 500000))
+        && data.sensitizationStatus in ['non_contacte', 'informe', 'interesse', 'adhesion_soumise']
+        && data.consentDataCollection is bool
+        && data.consentShareAnapciwi is bool
+        && (!('consentTimestamp' in data) || (data.consentTimestamp is string && data.consentTimestamp.size() <= 64))
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStationPublic(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'operatorName', 'stationName', 'region', 'city', 'quartier', 'sector', 'approxLat', 'approxLng', 'installType', 'status', 'coverageRadiusMeters', 'isVerified', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'operatorName', 'stationName', 'region', 'city', 'commune', 'quartier', 'sector', 'approxLat', 'approxLng', 'installType', 'status', 'coverageRadiusMeters', 'commissionDate', 'isVerified', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.operatorName is string && data.operatorName.size() >= 2 && data.operatorName.size() <= 120
+        && data.stationName is string && data.stationName.size() >= 2 && data.stationName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && (!('commune' in data) || (data.commune is string && data.commune.size() <= 80))
+        && data.quartier is string && data.quartier.size() >= 2 && data.quartier.size() <= 80
+        && data.sector is string && data.sector.size() >= 2 && data.sector.size() <= 120
+        && data.approxLat is number && data.approxLat >= -90 && data.approxLat <= 90
+        && data.approxLng is number && data.approxLng >= -180 && data.approxLng <= 180
+        && data.installType in ['fibre_optique', '4g_box', 'faisceau_hertzien', 'starlink_satellite', 'hybride']
+        && data.status in ['active', 'inactive']
+        && data.coverageRadiusMeters is number && data.coverageRadiusMeters >= 20 && data.coverageRadiusMeters <= 5000
+        && (!('commissionDate' in data) || (data.commissionDate is string && data.commissionDate.size() <= 32))
+        && data.isVerified is bool
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStationPrivate(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'exactLat', 'exactLng', 'addressDirections', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'exactLat', 'exactLng', 'addressDirections', 'operatorPhone', 'description', 'photoUrl', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.exactLat is number && data.exactLat >= -90 && data.exactLat <= 90
+        && data.exactLng is number && data.exactLng >= -180 && data.exactLng <= 180
+        && data.addressDirections is string && data.addressDirections.size() >= 3 && data.addressDirections.size() <= 400
+        && (!('operatorPhone' in data) || (data.operatorPhone is string && data.operatorPhone.size() <= 32))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500000))
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoverageZone(data) {
+      return data.keys().hasAll(['id', 'name', 'city', 'quartier', 'zoneType', 'centerLat', 'centerLng', 'radiusMeters', 'createdBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'city', 'quartier', 'zoneType', 'centerLat', 'centerLng', 'radiusMeters', 'polygonPoints', 'description', 'createdBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.quartier is string && data.quartier.size() >= 2 && data.quartier.size() <= 80
+        && data.zoneType in ['coverage_circle', 'coverage_polygon', 'underserved_opportunity', 'high_density_attention']
+        && data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90
+        && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
+        && data.radiusMeters is number && data.radiusMeters >= 50 && data.radiusMeters <= 25000
+        && (!('polygonPoints' in data) || (data.polygonPoints is list && data.polygonPoints.size() <= 20))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && isValidId(data.createdBy)
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImplantationProject(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'applicantName', 'futureStationName', 'city', 'quartier', 'proposedLat', 'proposedLng', 'description', 'plannedLaunchDate', 'status', 'proximityLevel', 'nearbyCount', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'applicantName', 'futureStationName', 'city', 'quartier', 'proposedLat', 'proposedLng', 'description', 'plannedLaunchDate', 'status', 'proximityLevel', 'nearbyCount', 'adminNotes', 'decisionReason', 'reviewedBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 120
+        && data.futureStationName is string && data.futureStationName.size() >= 2 && data.futureStationName.size() <= 120
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.quartier is string && data.quartier.size() >= 2 && data.quartier.size() <= 80
+        && data.proposedLat is number && data.proposedLat >= -90 && data.proposedLat <= 90
+        && data.proposedLng is number && data.proposedLng >= -180 && data.proposedLng <= 180
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 1000
+        && data.plannedLaunchDate is string && data.plannedLaunchDate.size() >= 4 && data.plannedLaunchDate.size() <= 32
+        && data.status in ['en_attente', 'info_demandee', 'concertation', 'valide', 'refuse', 'archive']
+        && data.proximityLevel in ['high_density', 'low_density']
+        && data.nearbyCount is number && data.nearbyCount >= 0 && data.nearbyCount <= 500
+        && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 1000))
+        && (!('decisionReason' in data) || (data.decisionReason is string && data.decisionReason.size() <= 600))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128))
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectHistoryEvent(data) {
+      return data.keys().hasAll(['id', 'action', 'actorUid', 'actorName', 'createdAt'])
+        && data.keys().hasOnly(['id', 'action', 'note', 'actorUid', 'actorName', 'createdAt'])
+        && isValidId(data.id)
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && (!('note' in data) || (data.note is string && data.note.size() <= 600))
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'dateLabel', 'description', 'authorUid', 'authorName', 'isPublished', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'dateLabel', 'description', 'imageUrl', 'authorUid', 'authorName', 'isPublished', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 180
+        && data.category in ['communique', 'reunion', 'ag', 'sensibilisation', 'formation', 'evolution', 'compte_rendu']
+        && data.dateLabel is string && data.dateLabel.size() >= 4 && data.dateLabel.size() <= 40
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 3000
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000))
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120
+        && data.isPublished is bool
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'recipientUid', 'title', 'message', 'notifType', 'channelHint', 'isRead', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'recipientUid', 'title', 'message', 'notifType', 'channelHint', 'isRead', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.recipientUid)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 600
+        && data.notifType in ['account', 'station', 'project', 'news', 'anapciwi', 'admin']
+        && data.channelHint in ['in_app', 'whatsapp_ready']
+        && data.isRead is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnapciwiReport(data) {
+      return data.keys().hasAll(['id', 'title', 'periodLabel', 'territoryCity', 'generatedByUid', 'generatedByName', 'shareToken', 'isShareActive', 'totalActors', 'anapciwiMembers', 'anapciwiVerified', 'anapciwiPending', 'nonMembers', 'totalStations', 'recommendations', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'periodLabel', 'territoryCity', 'generatedByUid', 'generatedByName', 'shareToken', 'isShareActive', 'totalActors', 'anapciwiMembers', 'anapciwiVerified', 'anapciwiPending', 'nonMembers', 'totalStations', 'recommendations', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 180
+        && data.periodLabel is string && data.periodLabel.size() >= 2 && data.periodLabel.size() <= 80
+        && data.territoryCity is string && data.territoryCity.size() >= 2 && data.territoryCity.size() <= 80
+        && isValidId(data.generatedByUid)
+        && data.generatedByName is string && data.generatedByName.size() >= 2 && data.generatedByName.size() <= 120
+        && isValidId(data.shareToken) && data.shareToken.size() >= 8 && data.shareToken.size() <= 64
+        && data.isShareActive is bool
+        && data.totalActors is number && data.totalActors >= 0
+        && data.anapciwiMembers is number && data.anapciwiMembers >= 0
+        && data.anapciwiVerified is number && data.anapciwiVerified >= 0
+        && data.anapciwiPending is number && data.anapciwiPending >= 0
+        && data.nonMembers is number && data.nonMembers >= 0
+        && data.totalStations is number && data.totalStations >= 0
+        && data.recommendations is string && data.recommendations.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actionType', 'targetCollection', 'targetId', 'details', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'actionType', 'targetCollection', 'targetId', 'details', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 160))
+        && data.actionType is string && data.actionType.size() >= 2 && data.actionType.size() <= 80
+        && data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 80
+        && isValidId(data.targetId)
+        && data.details is string && data.details.size() >= 2 && data.details.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicStats(data) {
+      return data.keys().hasAll(['totalActors', 'totalStations', 'activeStations', 'inactiveStations', 'anapciwiMembers', 'anapciwiNonMembers', 'anapciwiPending', 'totalZones', 'totalProjects', 'updatedAt'])
+        && data.keys().hasOnly(['totalActors', 'totalStations', 'activeStations', 'inactiveStations', 'anapciwiMembers', 'anapciwiNonMembers', 'anapciwiPending', 'totalZones', 'totalProjects', 'updatedAt'])
+        && data.totalActors is number && data.totalActors >= 0 && data.totalActors <= 1000000
+        && data.totalStations is number && data.totalStations >= 0 && data.totalStations <= 1000000
+        && data.activeStations is number && data.activeStations >= 0 && data.activeStations <= 1000000
+        && data.inactiveStations is number && data.inactiveStations >= 0 && data.inactiveStations <= 1000000
+        && data.anapciwiMembers is number && data.anapciwiMembers >= 0 && data.anapciwiMembers <= 1000000
+        && data.anapciwiNonMembers is number && data.anapciwiNonMembers >= 0 && data.anapciwiNonMembers <= 1000000
+        && data.anapciwiPending is number && data.anapciwiPending >= 0 && data.anapciwiPending <= 1000000
+        && data.totalZones is number && data.totalZones >= 0 && data.totalZones <= 1000000
+        && data.totalProjects is number && data.totalProjects >= 0 && data.totalProjects <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwnerUid(uid) || isSuperAdmin());
+      allow list: if isBootstrappedSuperAdmin();
+      allow create: if isValidId(uid) && isSuperAdmin() && isValidAdminRole(incoming())
+        && incoming().uid == uid
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isSuperAdmin() && isValidAdminRole(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'assignedCity', 'grantedBy', 'updatedAt']);
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    match /territories/{territoryId} {
+      allow get: if isValidId(territoryId);
+      allow list: if existing().isActive in [true, false] || isBootstrappedSuperAdmin();
+      allow create: if isValidId(territoryId) && isAdmin() && isValidTerritory(incoming())
+        && incoming().id == territoryId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(territoryId) && isAdmin() && isValidTerritory(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['region', 'city', 'commune', 'unionName', 'unionCode', 'quartiers', 'centerLat', 'centerLng', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(territoryId) && isSuperAdmin();
+    }
+
+    match /actors_public/{uid} {
+      allow get: if isValidId(uid) && (isOwnerUid(uid) || isAdmin() || (isAnapciwiRep() && existing().consentShareAnapciwi == true));
+      allow list: if isBootstrappedSuperAdmin()
+        || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isValidId(uid) && isVerifiedUser() && isValidActorPublic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().uid == request.auth.uid
+            && incoming().role == 'member'
+            && incoming().accountStatus == 'pending_verification'
+            && incoming().anapciwiStatus in ['membre_declare', 'en_cours', 'non_membre']
+            && incoming().isDemo == false)
+          || isAdmin()
+        );
+      allow update: if isValidId(uid) && isVerifiedUser() && isValidActorPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwnerUid(uid)
+            && incoming().role == existing().role
+            && incoming().accountStatus == existing().accountStatus
+            && incoming().isDemo == existing().isDemo
+            && incoming().anapciwiStatus in ['membre_declare', 'en_cours', 'non_membre']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'businessName', 'region', 'city', 'commune', 'quartier', 'unionId',
+              'experienceYears', 'hasStation', 'stationCountDeclared', 'ownershipRole',
+              'anapciwiStatus', 'consentShareAnapciwi', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /actors_private/{uid} {
+      allow get: if isValidId(uid) && (isOwnerUid(uid) || isAdmin() || (isAnapciwiRep() && existing().consentShareAnapciwi == true));
+      allow list: if isBootstrappedSuperAdmin()
+        || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(uid) && isVerifiedUser() && isValidActorPrivate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().ownerUid == request.auth.uid && incoming().isDemo == false)
+          || isAdmin()
+        );
+      allow update: if isValidId(uid) && isVerifiedUser() && isValidActorPrivate(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwnerUid(uid)
+            && incoming().sensitizationStatus == existing().sensitizationStatus
+            && incoming().isDemo == existing().isDemo
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'whatsappPhone', 'proPhone', 'email', 'photoUrl', 'anapciwiMemberNumber',
+              'anapciwiProofUrl', 'consentDataCollection', 'consentShareAnapciwi',
+              'consentTimestamp', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /stations_public/{stationId} {
+      allow get: if isValidId(stationId);
+      allow list: if existing().status in ['active', 'inactive'] || isBootstrappedSuperAdmin();
+      allow create: if isValidId(stationId) && isVerifiedUser() && isValidStationPublic(incoming())
+        && incoming().id == stationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().ownerUid == request.auth.uid && incoming().isVerified == false && incoming().isDemo == false)
+          || isAdmin()
+        );
+      allow update: if isValidId(stationId) && isVerifiedUser() && isValidStationPublic(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwnerUid(existing().ownerUid)
+            && incoming().isVerified == existing().isVerified
+            && incoming().isDemo == existing().isDemo
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'operatorName', 'stationName', 'region', 'city', 'commune', 'quartier', 'sector',
+              'approxLat', 'approxLng', 'installType', 'status', 'coverageRadiusMeters',
+              'commissionDate', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(stationId) && isAdmin();
+    }
+
+    match /stations_private/{stationId} {
+      allow get: if isValidId(stationId) && (isOwnerUid(existing().ownerUid) || isAdmin());
+      allow list: if isBootstrappedSuperAdmin()
+        || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(stationId) && isVerifiedUser() && isValidStationPrivate(incoming())
+        && incoming().id == stationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().ownerUid == request.auth.uid && incoming().isDemo == false)
+          || isAdmin()
+        );
+      allow update: if isValidId(stationId) && isVerifiedUser() && isValidStationPrivate(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwnerUid(existing().ownerUid)
+            && incoming().isDemo == existing().isDemo
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'exactLat', 'exactLng', 'addressDirections', 'operatorPhone', 'description', 'photoUrl', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(stationId) && isAdmin();
+    }
+
+    match /coverage_zones/{zoneId} {
+      allow get: if isValidId(zoneId);
+      allow list: if existing().zoneType in ['coverage_circle', 'coverage_polygon', 'underserved_opportunity', 'high_density_attention'] || isBootstrappedSuperAdmin();
+      allow create: if isValidId(zoneId) && isAdmin() && isValidCoverageZone(incoming())
+        && incoming().id == zoneId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(zoneId) && isAdmin() && isValidCoverageZone(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'city', 'quartier', 'zoneType', 'centerLat', 'centerLng', 'radiusMeters', 'polygonPoints', 'description', 'updatedAt'
+        ]);
+      allow delete: if isValidId(zoneId) && isAdmin();
+    }
+
+    match /implantation_projects/{projectId} {
+      allow get: if isValidId(projectId) && (isOwnerUid(existing().ownerUid) || isAdmin());
+      allow list: if isBootstrappedSuperAdmin()
+        || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(projectId) && isVerifiedUser() && isValidImplantationProject(incoming())
+        && incoming().id == projectId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().ownerUid == request.auth.uid && incoming().status == 'en_attente' && incoming().isDemo == false)
+          || isAdmin()
+        );
+      allow update: if isValidId(projectId) && isVerifiedUser() && isValidImplantationProject(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwnerUid(existing().ownerUid)
+            && existing().status in ['en_attente', 'info_demandee']
+            && incoming().status == 'en_attente'
+            && incoming().isDemo == existing().isDemo
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'futureStationName', 'city', 'quartier', 'proposedLat', 'proposedLng',
+              'description', 'plannedLaunchDate', 'status', 'proximityLevel', 'nearbyCount', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(projectId) && isAdmin();
+
+      match /history/{eventId} {
+        allow get: if isValidId(projectId) && isValidId(eventId)
+          && (isAdmin() || get(/databases/$(database)/documents/implantation_projects/$(projectId)).data.ownerUid == request.auth.uid);
+        allow list: if isBootstrappedSuperAdmin()
+          || (isVerifiedUser() && existing().actorUid == request.auth.uid);
+        allow create: if isValidId(projectId) && isValidId(eventId) && isVerifiedUser()
+          && isValidProjectHistoryEvent(incoming())
+          && incoming().id == eventId
+          && incoming().actorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/implantation_projects/$(projectId))
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/implantation_projects/$(projectId)).data.ownerUid == request.auth.uid
+          );
+        allow update: if false;
+        allow delete: if isValidId(projectId) && isValidId(eventId) && isAdmin();
+      }
+    }
+
+    match /news/{newsId} {
+      allow get: if isValidId(newsId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isBootstrappedSuperAdmin();
+      allow create: if isValidId(newsId) && isAdmin() && isValidNewsArticle(incoming())
+        && incoming().id == newsId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(newsId) && isAdmin() && isValidNewsArticle(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'dateLabel', 'description', 'imageUrl', 'isPublished', 'updatedAt']);
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (isOwnerUid(existing().recipientUid) || isAdmin());
+      allow list: if isBootstrappedSuperAdmin()
+        || (isVerifiedUser() && existing().recipientUid == request.auth.uid);
+      allow create: if isValidId(notifId) && isVerifiedUser() && isValidNotification(incoming())
+        && incoming().id == notifId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().recipientUid == request.auth.uid);
+      allow update: if isValidId(notifId) && isVerifiedUser() && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwnerUid(existing().recipientUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']))
+        );
+      allow delete: if isValidId(notifId) && (isOwnerUid(existing().recipientUid) || isAdmin());
+    }
+
+    match /anapciwi_reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || isAnapciwiRep() || existing().isShareActive == true);
+      allow list: if isBootstrappedSuperAdmin();
+      allow create: if isValidId(reportId) && isAdmin() && isValidAnapciwiReport(incoming())
+        && incoming().id == reportId
+        && incoming().generatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidAnapciwiReport(incoming())
+        && incoming().id == existing().id
+        && incoming().generatedByUid == existing().generatedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isShareActive', 'recommendations', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isBootstrappedSuperAdmin();
+      allow create: if isValidId(logId) && isVerifiedUser() && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /public_stats/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isValidId(docId) && isAdmin() && isValidPublicStats(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && isVerifiedUser() && isValidPublicStats(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalActors', 'totalStations', 'activeStations', 'inactiveStations',
+          'anapciwiMembers', 'anapciwiNonMembers', 'anapciwiPending',
+          'totalZones', 'totalProjects', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

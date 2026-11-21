@@ -1,0 +1,136 @@
+import React, { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { BRAND_ASSETS } from '../types/uawb';
+import { useAuth } from '../contexts/AuthContext';
+
+export type AppSection =
+  | 'accueil'
+  | 'carte'
+  | 'espace'
+  | 'implantation'
+  | 'actualites'
+  | 'anapciwi'
+  | 'admin'
+  | 'inscription';
+
+interface TopBarProps {
+  activeSection: AppSection;
+  onNavigate: (section: AppSection) => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => {
+  const { firebaseUser, isAdmin, isAnapciwiRep } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems: Array<{ id: AppSection; label: string; show: boolean }> = [
+    { id: 'accueil', label: 'Accueil', show: true },
+    { id: 'carte', label: 'Cartographie', show: true },
+    { id: 'actualites', label: 'Actualités', show: true },
+    { id: 'anapciwi', label: 'ANAPCIWI', show: Boolean(isAdmin || isAnapciwiRep) },
+    { id: 'admin', label: 'Administration', show: isAdmin },
+  ];
+
+  const visibleNav = navItems.filter((item) => item.show).slice(0, 5);
+
+  const handleNav = (id: AppSection) => {
+    onNavigate(id);
+    setMobileOpen(false);
+  };
+
+  return (
+    <header className="no-print sticky top-0 z-40 bg-[#050505] text-white border-b border-white/10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        {/* Zone 1: Brand mark & single-line wordmark */}
+        <button
+          type="button"
+          onClick={() => handleNav('accueil')}
+          className="flex items-center gap-3 text-left whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8A00] rounded"
+        >
+          <img
+            src={BRAND_ASSETS.logo}
+            alt="Logo Union des Acteurs du WiFi de Bondoukou"
+            referrerPolicy="no-referrer"
+            className="w-9 h-9 rounded-md object-cover border border-white/15 shrink-0"
+          />
+          <span className="font-display font-bold text-base tracking-tight text-white whitespace-nowrap shrink-0">
+            UAWB Bondoukou
+          </span>
+        </button>
+
+        {/* Zone 2: Clean single-line navigation links */}
+        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-neutral-300">
+          {visibleNav.map((item) => {
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                  active
+                    ? 'text-white border-[#FF8A00]'
+                    : 'text-neutral-300 border-transparent hover:text-white hover:border-white/30'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Single Primary CTA + Mobile drawer toggle */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleNav(firebaseUser ? 'espace' : 'inscription')}
+            className="px-4 py-2 rounded-lg bg-[#FF8A00] text-[#050505] text-xs sm:text-sm font-semibold hover:bg-[#ff9c26] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+          >
+            {firebaseUser ? 'Mon espace' : 'Rejoindre UAWB'}
+          </button>
+
+          <button
+            type="button"
+            aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            onClick={() => setMobileOpen((v) => !v)}
+            className="md:hidden p-2 rounded-lg border border-white/15 text-white hover:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileOpen && (
+        <div className="md:hidden bg-[#050505] border-t border-white/10 px-4 py-3 space-y-1">
+          {visibleNav.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleNav(item.id)}
+              className={`w-full text-left px-3 py-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-between min-h-[44px] cursor-pointer ${
+                activeSection === item.id
+                  ? 'bg-white/10 text-[#FF8A00]'
+                  : 'text-neutral-200 hover:bg-white/5'
+              }`}
+            >
+              <span>{item.label}</span>
+            </button>
+          ))}
+          {firebaseUser && (
+            <button
+              type="button"
+              onClick={() => handleNav('implantation')}
+              className={`w-full text-left px-3 py-3 rounded-lg text-sm font-medium transition-colors min-h-[44px] cursor-pointer ${
+                activeSection === 'implantation'
+                  ? 'bg-white/10 text-[#FF8A00]'
+                  : 'text-neutral-200 hover:bg-white/5'
+              }`}
+            >
+              Nouvelles implantations
+            </button>
+          )}
+        </div>
+      )}
+    </header>
+  );
+};

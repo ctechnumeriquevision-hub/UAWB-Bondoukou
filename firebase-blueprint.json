@@ -1,0 +1,351 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted role assignments for administrators and ANAPCIWI representatives.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["super_admin", "local_admin", "anapciwi_rep"] },
+        "assignedCity": { "type": "string", "maxLength": 80 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "assignedCity", "grantedBy", "createdAt", "updatedAt"]
+    },
+    "Territory": {
+      "title": "Territory",
+      "description": "Local union territory (region, city, commune, quartiers) supporting multi-city expansion.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "region": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "commune": { "type": "string", "maxLength": 80 },
+        "unionName": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "unionCode": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "quartiers": { "type": "array" },
+        "centerLat": { "type": "number" },
+        "centerLng": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "region", "city", "unionName", "unionCode", "quartiers", "centerLat", "centerLng", "isActive", "createdAt", "updatedAt"]
+    },
+    "ActorPublic": {
+      "title": "ActorPublic",
+      "description": "Non-PII professional profile of a Wi-Fi operator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "commune": { "type": "string", "maxLength": 80 },
+        "quartier": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "unionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "experienceYears": { "type": "string", "enum": ["moins_1_an", "1_3_ans", "3_5_ans", "plus_5_ans"] },
+        "hasStation": { "type": "boolean" },
+        "stationCountDeclared": { "type": "number" },
+        "ownershipRole": { "type": "string", "enum": ["proprietaire", "responsable", "les_deux"] },
+        "anapciwiStatus": { "type": "string", "enum": ["membre_declare", "membre_verifie", "en_cours", "non_membre"] },
+        "accountStatus": { "type": "string", "enum": ["pending_verification", "verified", "suspended"] },
+        "role": { "type": "string", "enum": ["member", "local_admin", "super_admin", "anapciwi_rep"] },
+        "consentShareAnapciwi": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "businessName", "region", "city", "quartier", "unionId", "experienceYears", "hasStation", "stationCountDeclared", "ownershipRole", "anapciwiStatus", "accountStatus", "role", "consentShareAnapciwi", "isDemo", "createdAt", "updatedAt"]
+    },
+    "ActorPrivate": {
+      "title": "ActorPrivate",
+      "description": "Isolated PII, contact numbers, and membership proof documents.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "whatsappPhone": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "proPhone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 500000 },
+        "anapciwiMemberNumber": { "type": "string", "maxLength": 64 },
+        "anapciwiProofUrl": { "type": "string", "maxLength": 500000 },
+        "sensitizationStatus": { "type": "string", "enum": ["non_contacte", "informe", "interesse", "adhesion_soumise"] },
+        "consentDataCollection": { "type": "boolean" },
+        "consentShareAnapciwi": { "type": "boolean" },
+        "consentTimestamp": { "type": "string", "maxLength": 64 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "whatsappPhone", "sensitizationStatus", "consentDataCollection", "consentShareAnapciwi", "isDemo", "createdAt", "updatedAt"]
+    },
+    "StationPublic": {
+      "title": "StationPublic",
+      "description": "Map-ready Wi-Fi station record with approximate coordinates for public safety.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "operatorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "stationName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "commune": { "type": "string", "maxLength": 80 },
+        "quartier": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sector": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "approxLat": { "type": "number" },
+        "approxLng": { "type": "number" },
+        "installType": { "type": "string", "enum": ["fibre_optique", "4g_box", "faisceau_hertzien", "starlink_satellite", "hybride"] },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "coverageRadiusMeters": { "type": "number" },
+        "commissionDate": { "type": "string", "maxLength": 32 },
+        "isVerified": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "operatorName", "stationName", "region", "city", "quartier", "sector", "approxLat", "approxLng", "installType", "status", "coverageRadiusMeters", "isVerified", "isDemo", "createdAt", "updatedAt"]
+    },
+    "StationPrivate": {
+      "title": "StationPrivate",
+      "description": "Exact GPS coordinates, directions, and media for a Wi-Fi station.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exactLat": { "type": "number" },
+        "exactLng": { "type": "number" },
+        "addressDirections": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "operatorPhone": { "type": "string", "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "photoUrl": { "type": "string", "maxLength": 500000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "exactLat", "exactLng", "addressDirections", "isDemo", "createdAt", "updatedAt"]
+    },
+    "CoverageZone": {
+      "title": "CoverageZone",
+      "description": "Configurable coverage circles, polygons, opportunity zones, and high-density attention zones.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "quartier": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "zoneType": { "type": "string", "enum": ["coverage_circle", "coverage_polygon", "underserved_opportunity", "high_density_attention"] },
+        "centerLat": { "type": "number" },
+        "centerLng": { "type": "number" },
+        "radiusMeters": { "type": "number" },
+        "polygonPoints": { "type": "array" },
+        "description": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "city", "quartier", "zoneType", "centerLat", "centerLng", "radiusMeters", "createdBy", "isDemo", "createdAt", "updatedAt"]
+    },
+    "ImplantationProject": {
+      "title": "ImplantationProject",
+      "description": "Proposed new Wi-Fi installation project with proximity check and admin review workflow.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "futureStationName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "quartier": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "proposedLat": { "type": "number" },
+        "proposedLng": { "type": "number" },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "plannedLaunchDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["en_attente", "info_demandee", "concertation", "valide", "refuse", "archive"] },
+        "proximityLevel": { "type": "string", "enum": ["high_density", "low_density"] },
+        "nearbyCount": { "type": "number" },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "decisionReason": { "type": "string", "maxLength": 600 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "applicantName", "futureStationName", "city", "quartier", "proposedLat", "proposedLng", "description", "plannedLaunchDate", "status", "proximityLevel", "nearbyCount", "isDemo", "createdAt", "updatedAt"]
+    },
+    "ProjectHistoryEvent": {
+      "title": "ProjectHistoryEvent",
+      "description": "Immutable decision history entry for an implantation project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 600 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "actorUid", "actorName", "createdAt"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Official association news, announcements, meetings, and training updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["communique", "reunion", "ag", "sensibilisation", "formation", "evolution", "compte_rendu"] },
+        "dateLabel": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "imageUrl": { "type": "string", "maxLength": 500000 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "isPublished": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "dateLabel", "description", "authorUid", "authorName", "isPublished", "isDemo", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User and admin notifications with WhatsApp/mobile channel readiness.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "notifType": { "type": "string", "enum": ["account", "station", "project", "news", "anapciwi", "admin"] },
+        "channelHint": { "type": "string", "enum": ["in_app", "whatsapp_ready"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientUid", "title", "message", "notifType", "channelHint", "isRead", "createdAt", "updatedAt"]
+    },
+    "AnapciwiReport": {
+      "title": "AnapciwiReport",
+      "description": "Official generated report for ANAPCIWI collaboration with secure sharing metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "periodLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "territoryCity": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "generatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generatedByName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "shareToken": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isShareActive": { "type": "boolean" },
+        "totalActors": { "type": "number" },
+        "anapciwiMembers": { "type": "number" },
+        "anapciwiVerified": { "type": "number" },
+        "anapciwiPending": { "type": "number" },
+        "nonMembers": { "type": "number" },
+        "totalStations": { "type": "number" },
+        "recommendations": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "periodLabel", "territoryCity", "generatedByUid", "generatedByName", "shareToken", "isShareActive", "totalActors", "anapciwiMembers", "anapciwiVerified", "anapciwiPending", "nonMembers", "totalStations", "recommendations", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail for administrative actions and report exports/views.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actionType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actionType", "targetCollection", "targetId", "details", "createdAt"]
+    },
+    "PublicStats": {
+      "title": "PublicStats",
+      "description": "Public aggregate dashboard indicators without exposing individual PII.",
+      "type": "object",
+      "properties": {
+        "totalActors": { "type": "number" },
+        "totalStations": { "type": "number" },
+        "activeStations": { "type": "number" },
+        "inactiveStations": { "type": "number" },
+        "anapciwiMembers": { "type": "number" },
+        "anapciwiNonMembers": { "type": "number" },
+        "anapciwiPending": { "type": "number" },
+        "totalZones": { "type": "number" },
+        "totalProjects": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalActors", "totalStations", "activeStations", "inactiveStations", "anapciwiMembers", "anapciwiNonMembers", "anapciwiPending", "totalZones", "totalProjects", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted RBAC roles for super_admin, local_admin, and anapciwi_rep."
+    },
+    "/territories/{territoryId}": {
+      "schema": { "$ref": "#/entities/Territory" },
+      "description": "Territorial unions (Bondoukou, Abidjan, Bouaké, etc.)."
+    },
+    "/actors_public/{uid}": {
+      "schema": { "$ref": "#/entities/ActorPublic" },
+      "description": "Non-PII actor directory and professional profile."
+    },
+    "/actors_private/{uid}": {
+      "schema": { "$ref": "#/entities/ActorPrivate" },
+      "description": "Strict PII (phone numbers, email, ANAPCIWI member number and proof)."
+    },
+    "/stations_public/{stationId}": {
+      "schema": { "$ref": "#/entities/StationPublic" },
+      "description": "Public/member map station entries with approximate coordinates."
+    },
+    "/stations_private/{stationId}": {
+      "schema": { "$ref": "#/entities/StationPrivate" },
+      "description": "Exact GPS coordinates, directions, and photos restricted to owner and admins."
+    },
+    "/coverage_zones/{zoneId}": {
+      "schema": { "$ref": "#/entities/CoverageZone" },
+      "description": "Configurable coverage circles, polygons, and density zones."
+    },
+    "/implantation_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ImplantationProject" },
+      "description": "Proposed new installation projects and proximity alerts."
+    },
+    "/implantation_projects/{projectId}/history/{eventId}": {
+      "schema": { "$ref": "#/entities/ProjectHistoryEvent" },
+      "description": "Decision history subcollection for each project."
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Official UAWB news, meetings, assemblies, and training posts."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Per-user and admin notifications."
+    },
+    "/anapciwi_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AnapciwiReport" },
+      "description": "Official ANAPCIWI reports and secure share tokens."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative and export audit trail."
+    },
+    "/public_stats/{docId}": {
+      "schema": { "$ref": "#/entities/PublicStats" },
+      "description": "Public aggregate KPI summary."
+    }
+  }
+}
