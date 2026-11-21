@@ -10,6 +10,7 @@ import {
   type Territory,
 } from '../types/uawb';
 import { MapLocationPicker } from './MapLocationPicker';
+import { QuartierAutocomplete } from './QuartierAutocomplete';
 
 interface ImplantationManagerProps {
   stations: StationPublic[];
@@ -205,17 +206,13 @@ export const ImplantationManager: React.FC<ImplantationManagerProps> = ({
               <label className="block text-xs font-medium text-neutral-700 mb-1.5">
                 Quartier envisagé *
               </label>
-              <select
+              <QuartierAutocomplete
                 value={quartier}
-                onChange={(e) => setQuartier(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 bg-white text-sm"
-              >
-                {(selectedTerritory?.quartiers || ['Zanzan', 'Soko', 'Lycée']).map((q) => (
-                  <option key={q} value={q}>
-                    {q}
-                  </option>
-                ))}
-              </select>
+                onChange={setQuartier}
+                quartiers={selectedTerritory?.quartiers || []}
+                stationsInCity={stations.filter((s) => s.city === city)}
+                placeholder="Rechercher ou saisir le quartier..."
+              />
             </div>
 
             <div>

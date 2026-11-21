@@ -12,10 +12,23 @@ export const BONDOUKOU_CENTER = {
   lng: -2.8000,
 };
 
+export const BONOUA_CENTER = {
+  lat: 5.2725,
+  lng: -3.5963,
+};
+
 export const SUPER_ADMIN_EMAIL = 'ctechnumeriquevision@gmail.com';
 
 export function roundApproxCoord(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+export function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 export function calculateDistanceMeters(
@@ -106,6 +119,44 @@ export const DEFAULT_TERRITORIES: Territory[] = [
     isActive: true,
   },
   {
+    id: 'union_bonoua',
+    region: 'Sud-Comoé',
+    city: 'Bonoua',
+    commune: 'Bonoua',
+    unionName: 'Union des Acteurs du WiFi de Bonoua',
+    unionCode: 'UAWB-BNA',
+    quartiers: [
+      'Koumassi',
+      'Bronoukro',
+      'Yaou',
+      'Begneri',
+      'Mabouo',
+      'Château',
+      'Dioulabougou',
+      'Samo',
+      'Adiaho',
+      'Abrobakro',
+      'Tchintchibé',
+      'Bregbo',
+      'Weyssou',
+      'Cité',
+      'Centre-Ville',
+      'Marché',
+      'Gare Routière',
+      'Route de Grand-Bassam',
+      "Route d'Aboisso",
+      'Quartier Résidentiel',
+      'Hôpital',
+      'Lycée',
+      'Carrefour A100',
+      'Allohoun',
+      'Kimoukro',
+    ],
+    centerLat: 5.2725,
+    centerLng: -3.5963,
+    isActive: true,
+  },
+  {
     id: 'union_abidjan',
     region: 'District Autonome d’Abidjan',
     city: 'Abidjan',
@@ -131,19 +182,30 @@ export const DEFAULT_TERRITORIES: Territory[] = [
   },
 ];
 
-// Public-only preview fallback when Firestore has not yet been seeded by an admin.
-// All demo items are clearly marked `isDemo: true` and removable before production.
-export const DEMO_PREVIEW_STATS: PublicStats = {
-  totalActors: 14,
-  totalStations: 18,
-  activeStations: 15,
-  inactiveStations: 3,
-  anapciwiMembers: 8,
-  anapciwiNonMembers: 4,
-  anapciwiPending: 2,
-  totalZones: 5,
-  totalProjects: 4,
+export function mergeTerritoriesWithDefaults(liveTerritories: Territory[]): Territory[] {
+  const byId = new Map<string, Territory>();
+  for (const def of DEFAULT_TERRITORIES) {
+    byId.set(def.id, def);
+  }
+  for (const live of liveTerritories) {
+    byId.set(live.id, live);
+  }
+  return Array.from(byId.values());
+}
+
+export const ZERO_PUBLIC_STATS: PublicStats = {
+  totalActors: 0,
+  totalStations: 0,
+  activeStations: 0,
+  inactiveStations: 0,
+  anapciwiMembers: 0,
+  anapciwiNonMembers: 0,
+  anapciwiPending: 0,
+  totalZones: 0,
+  totalProjects: 0,
 };
+
+export const DEMO_PREVIEW_STATS: PublicStats = ZERO_PUBLIC_STATS;
 
 export const DEMO_PREVIEW_STATIONS: StationPublic[] = [
   {

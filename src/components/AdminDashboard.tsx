@@ -1,30 +1,41 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
   CheckCircle2,
   Database,
+  Edit3,
   Globe,
+  Image as ImageIcon,
   MapPin,
   Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
   Search,
   ShieldCheck,
   Trash2,
+  Upload,
   UserCheck,
 } from 'lucide-react';
 import { BONDOUKOU_CENTER } from '../lib/geo';
+import { processImageFileForBranding } from '../lib/imageUtils';
 import { useAuth } from '../contexts/AuthContext';
+import { useBranding } from '../contexts/BrandingContext';
 import {
   adminUpdateActor,
   assignAdminRole,
   deleteCoverageZone,
   purgeDemoData,
+  recomputePublicStats,
   reviewImplantationProject,
+  saveAppBranding,
   saveCoverageZone,
   saveTerritory,
   seedDemoData,
 } from '../services/uawbService';
 import {
+  BRAND_ASSETS,
   ANAPCIWI_LABELS,
   INSTALL_TYPE_LABELS,
   PROJECT_STATUS_LABELS,
@@ -64,6 +75,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   auditLogs,
 }) => {
   const { firebaseUser, actorPublic, isAdmin, isSuperAdmin } = useAuth();
+  const { logoUrl, faviconUrl, applyLogoEverywhere } = useBranding();
   const [tab, setTab] = useState<'acteurs' | 'carto' | 'projets' | 'systeme'>('acteurs');
   const [actorSearch, setActorSearch] = useState('');
   const [quartierFilter, setQuartierFilter] = useState('all');
@@ -77,10 +89,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Zone creation state
   const [zoneName, setZoneName] = useState('');
-  const [zoneQuartier, setZoneQuartier] = useState('Zanzan');
+  const [zoneCity, setZoneCity] = useState('Bonoua');
+  const [zoneQuartier, setZoneQuartier] = useState('Koumassi');
   const [zoneType, setZoneType] = useState<CoverageZoneType>('underserved_opportunity');
-  const [zoneLat, setZoneLat] = useState(BONDOUKOU_CENTER.lat);
-  const [zoneLng, setZoneLng] = useState(BONDOUKOU_CENTER.lng);
+  const [zoneLat, setZoneLat] = useState(5.2725);
+  const [zoneLng, setZoneLng] = useState(-3.5963);
   const [zoneRadius, setZoneRadius] = useState(400);
   const [zoneDesc, setZoneDesc] = useState('');
 
@@ -91,6 +104,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newUnionCode, setNewUnionCode] = useState('');
   const [newQuartiers, setNewQuartiers] = useState('');
 
+  // Territory Quartiers management state
+  const [editingTerritoryId, setEditingTerritoryId] = useState('union_bonoua');
+  const [editableQuartiers, setEditableQuartiers] = useState<string[]>([]);
+  const [newQuartierName, setNewQuartierName] = useState('');
+  const [savingQuartiers, setSavingQuartiers] = useState(false);
+
+  // Branding & Favicon management state
+  const [logoDraftUrl, setLogoDraftUrl] = useState(logoUrl);
+  const [faviconDraftUrl, setFaviconDraftUrl] = useState(faviconUrl);
+  const [applyEverywhereDraft, setApplyEverywhereDraft] = useState(applyLogoEverywhere);
+  const [autoSyncFaviconFromLogo, setAutoSyncFaviconFromLogo] = useState(true);
+  const [brandingDirty, setBrandingDirty] = useState(false);
+  const [savingBranding, setSavingBranding] = useState(false);
+
   // Role assignment state (super_admin)
   const [targetRoleUid, setTargetRoleUid] = useState('');
   const [targetRoleEmail, setTargetRoleEmail] = useState('');
@@ -99,6 +126,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const [systemFeedback, setSystemFeedback] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
+
+  const selectedTerritoryForEdit = useMemo(() => {
+    return (
+      territories.find((t) => t.id === editingTerritoryId) ||
+      territories[0] ||
+      null
+    );
+  }, [territories, editingTerritoryId]);
+
+  useEffect(() => {
+    if (selectedTerritoryForEdit) {
+      setEditableQuartiers(selectedTerritoryForEdit.quartiers || []);
+    }
+  }, [selectedTerritoryForEdit]);
+
+  useEffect(() => {
+    if (!brandingDirty) {
+      setLogoDraftUrl(logoUrl);
+      setFaviconDraftUrl(faviconUrl);
+      setApplyEverywhereDraft(applyLogoEverywhere);
+    }
+  }, [logoUrl, faviconUrl, applyLogoEverywhere, brandingDirty]);
 
   const filteredActors = useMemo(() => {
     const q = actorSearch.trim().toLowerCase();
@@ -170,12 +219,159 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const handleRecomputeStats = async () => {
+    setBusyAction(true);
+    setSystemFeedback(null);
+    try {
+      await recomputePublicStats();
+      setSystemFeedback('Compteurs et statistiques recalculés en temps réel depuis Firebase.');
+    } catch (err) {
+      setSystemFeedback(err instanceof Error ? err.message : 'Erreur recalcul statistiques.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleMainLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSystemFeedback(null);
+    try {
+      const processed = await processImageFileForBranding(file);
+      setLogoDraftUrl(processed.logoUrl);
+      if (autoSyncFaviconFromLogo) {
+        setFaviconDraftUrl(processed.faviconUrl);
+      }
+      setBrandingDirty(true);
+    } catch (err) {
+      setSystemFeedback(
+        err instanceof Error ? err.message : 'Impossible de traiter le fichier logo.'
+      );
+    }
+  };
+
+  const handleSeparateFaviconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSystemFeedback(null);
+    try {
+      const processed = await processImageFileForBranding(file);
+      setFaviconDraftUrl(processed.faviconUrl);
+      setAutoSyncFaviconFromLogo(false);
+      setBrandingDirty(true);
+    } catch (err) {
+      setSystemFeedback(
+        err instanceof Error ? err.message : 'Impossible de traiter le fichier favicon.'
+      );
+    }
+  };
+
+  const handleSaveBranding = async () => {
+    setSavingBranding(true);
+    setSystemFeedback(null);
+    try {
+      await saveAppBranding({
+        logoUrl: logoDraftUrl,
+        faviconUrl: faviconDraftUrl || logoDraftUrl,
+        applyLogoEverywhere: applyEverywhereDraft,
+        updatedBy: firebaseUser.uid,
+        updatedByEmail: firebaseUser.email || undefined,
+      });
+      setBrandingDirty(false);
+      setSystemFeedback(
+        'Logo principal et favicon enregistrés dans Firebase et appliqués en temps réel sur toute la plateforme.'
+      );
+    } catch (err) {
+      setSystemFeedback(
+        err instanceof Error ? err.message : "Erreur lors de l'enregistrement du logo."
+      );
+    } finally {
+      setSavingBranding(false);
+    }
+  };
+
+  const handleResetDefaultBranding = async () => {
+    setSavingBranding(true);
+    setSystemFeedback(null);
+    try {
+      const processedFav = BRAND_ASSETS.logo;
+      await saveAppBranding({
+        logoUrl: BRAND_ASSETS.logo,
+        faviconUrl: processedFav,
+        applyLogoEverywhere: true,
+        updatedBy: firebaseUser.uid,
+        updatedByEmail: firebaseUser.email || undefined,
+      });
+      setLogoDraftUrl(BRAND_ASSETS.logo);
+      setFaviconDraftUrl(processedFav);
+      setApplyEverywhereDraft(true);
+      setBrandingDirty(false);
+      setSystemFeedback('Logo et favicon réinitialisés par défaut dans Firebase.');
+    } catch (err) {
+      setSystemFeedback(
+        err instanceof Error ? err.message : 'Impossible de réinitialiser le logo.'
+      );
+    } finally {
+      setSavingBranding(false);
+    }
+  };
+
+  const handleAddQuartierToTerritory = () => {
+    const trimmed = newQuartierName.trim();
+    if (!trimmed) return;
+    if (
+      editableQuartiers.some((q) => q.toLowerCase() === trimmed.toLowerCase())
+    ) {
+      setSystemFeedback(`Le quartier « ${trimmed} » figure déjà dans cette liste.`);
+      return;
+    }
+    setEditableQuartiers((prev) => [...prev, trimmed]);
+    setNewQuartierName('');
+  };
+
+  const handleUpdateQuartierItem = (index: number, nextName: string) => {
+    setEditableQuartiers((prev) => prev.map((q, i) => (i === index ? nextName : q)));
+  };
+
+  const handleRemoveQuartierItem = (index: number) => {
+    setEditableQuartiers((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveTerritoryQuartiers = async () => {
+    if (!selectedTerritoryForEdit) return;
+    setSavingQuartiers(true);
+    setSystemFeedback(null);
+    try {
+      const cleaned = editableQuartiers.map((q) => q.trim()).filter(Boolean);
+      await saveTerritory(
+        {
+          ...selectedTerritoryForEdit,
+          quartiers: cleaned,
+        },
+        {
+          adminUid: firebaseUser.uid,
+          adminEmail: firebaseUser.email || undefined,
+          details: `Modification des quartiers de ${selectedTerritoryForEdit.city} (${cleaned.length} quartiers)`,
+        }
+      );
+      setSystemFeedback(
+        `Liste des quartiers de ${selectedTerritoryForEdit.city} (${cleaned.length}) enregistrée dans Firebase.`
+      );
+    } catch (err) {
+      setSystemFeedback(
+        err instanceof Error ? err.message : 'Erreur lors de la sauvegarde des quartiers.'
+      );
+    } finally {
+      setSavingQuartiers(false);
+    }
+  };
+
   const handleCreateZone = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!zoneName.trim()) return;
     await saveCoverageZone({
       name: zoneName,
-      city: 'Bondoukou',
+      city: zoneCity,
       quartier: zoneQuartier,
       zoneType,
       centerLat: zoneLat,
@@ -186,33 +382,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     });
     setZoneName('');
     setZoneDesc('');
-    setSystemFeedback('Zone cartographique enregistrée.');
+    setSystemFeedback(`Zone cartographique enregistrée pour ${zoneCity} (${zoneQuartier}).`);
   };
 
   const handleCreateTerritory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRegion.trim() || !newCity.trim() || !newUnionName.trim() || !newUnionCode.trim()) return;
-    await saveTerritory({
-      id: `union_${newCity.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-      region: newRegion,
-      city: newCity,
-      commune: newCity,
-      unionName: newUnionName,
-      unionCode: newUnionCode,
-      quartiers: newQuartiers
-        .split(',')
-        .map((q) => q.trim())
-        .filter(Boolean),
-      centerLat: 6.8,
-      centerLng: -5.2,
-      isActive: true,
-    });
+    await saveTerritory(
+      {
+        id: `union_${newCity.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+        region: newRegion,
+        city: newCity,
+        commune: newCity,
+        unionName: newUnionName,
+        unionCode: newUnionCode,
+        quartiers: newQuartiers
+          .split(',')
+          .map((q) => q.trim())
+          .filter(Boolean),
+        centerLat: BONDOUKOU_CENTER.lat,
+        centerLng: BONDOUKOU_CENTER.lng,
+        isActive: true,
+      },
+      {
+        adminUid: firebaseUser.uid,
+        adminEmail: firebaseUser.email || undefined,
+        details: `Création du territoire ${newCity} (${newUnionCode})`,
+      }
+    );
     setNewRegion('');
     setNewCity('');
     setNewUnionName('');
     setNewUnionCode('');
     setNewQuartiers('');
-    setSystemFeedback('Nouvelle union territoriale ajoutée.');
+    setSystemFeedback('Nouvelle union territoriale ajoutée et journalisée dans Firebase.');
   };
 
   return (
@@ -271,7 +474,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           { id: 'acteurs', label: `Acteurs (${actors.length})` },
           { id: 'projets', label: `Projets d'implantation (${projects.length})` },
           { id: 'carto', label: `Zones & Cartographie (${zones.length})` },
-          { id: 'systeme', label: 'Territoires, Rôles & Données Démo' },
+          { id: 'systeme', label: 'Quartiers, Logo/Favicon & Système' },
         ].map((item) => (
           <button
             key={item.id}
@@ -638,7 +841,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <MapPin className="w-4 h-4 text-[#FF8A00]" />
               Créer une zone cartographique configurable
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select
+                value={zoneCity}
+                onChange={(e) => {
+                  const nextCity = e.target.value;
+                  setZoneCity(nextCity);
+                  const found = territories.find((t) => t.city === nextCity);
+                  if (found) {
+                    setZoneLat(found.centerLat);
+                    setZoneLng(found.centerLng);
+                    if (found.quartiers.length > 0) {
+                      setZoneQuartier(found.quartiers[0]);
+                    }
+                  }
+                }}
+                className="px-3 py-2 rounded-lg border border-neutral-300 bg-white text-sm"
+              >
+                {territories.map((t) => (
+                  <option key={t.id} value={t.city}>
+                    {t.city}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
                 required
@@ -738,28 +963,260 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* TAB 4: TERRITORIES, ROLES, DEMO DATA & AUDIT */}
+      {/* TAB 4: QUARTIERS, LOGO/FAVICON, TERRITORIES, ROLES & AUDIT */}
       {tab === 'systeme' && (
         <div className="space-y-8">
-          {/* Demo Data Control */}
+          {/* Logo Principal & Favicon Manager (Persisted in Firebase) */}
+          <div className="p-6 rounded-xl border border-neutral-200 bg-white space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-4">
+              <div>
+                <h2 className="font-display font-bold text-lg text-[#050505] flex items-center gap-2">
+                  <ImageIcon className="w-5 h-5 text-[#FF8A00]" />
+                  Identité visuelle : Logo principal & Favicon (Firebase)
+                </h2>
+                <p className="text-xs text-[#777777] mt-1">
+                  Téléversez votre logo principal : il peut s’adapter automatiquement à tous les emplacements de l’application et générer le favicon de l’onglet navigateur.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingBranding}
+                onClick={() => void handleResetDefaultBranding()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-300 bg-white text-xs font-medium text-neutral-700 hover:border-[#050505] cursor-pointer self-start sm:self-auto"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Logo par défaut
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Previews */}
+              <div className="lg:col-span-5 space-y-3">
+                <div className="p-4 rounded-xl bg-[#050505] text-white flex items-center gap-3">
+                  <img
+                    src={logoDraftUrl}
+                    alt="Aperçu logo navigation"
+                    className="w-12 h-12 rounded-lg object-cover border border-white/15 bg-white shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-sm truncate">UAWB</div>
+                    <div className="text-[11px] text-[#FF8A00] truncate">
+                      Aperçu barre sombre / accueil
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl border border-neutral-200 bg-neutral-100 space-y-2">
+                  <div className="text-[11px] font-medium text-[#777777]">
+                    Aperçu favicon dans l’onglet du navigateur
+                  </div>
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-t-lg bg-white border border-neutral-200 max-w-full">
+                    <img
+                      src={faviconDraftUrl || logoDraftUrl}
+                      alt="Aperçu favicon"
+                      className="w-4 h-4 rounded-sm object-contain shrink-0"
+                    />
+                    <span className="text-xs font-medium text-[#050505] truncate">
+                      UAWB — Acteurs du Wi-Fi de Proximité
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Controls */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="flex flex-wrap gap-3">
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#050505] text-white text-xs font-semibold hover:bg-neutral-800 cursor-pointer">
+                    <Upload className="w-4 h-4 text-[#FF8A00]" />
+                    Choisir le logo principal
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => void handleMainLogoUpload(e)}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-[#050505] hover:border-[#FF8A00] cursor-pointer">
+                    <Upload className="w-4 h-4 text-[#FF8A00]" />
+                    Favicon distinct (facultatif)
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => void handleSeparateFaviconUpload(e)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-2.5 text-xs text-neutral-700">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={applyEverywhereDraft}
+                      onChange={(e) => {
+                        setApplyEverywhereDraft(e.target.checked);
+                        setBrandingDirty(true);
+                      }}
+                      className="mt-0.5 accent-[#FF8A00] w-4 h-4 shrink-0"
+                    />
+                    <span>
+                      <strong>Adapter ce logo principal partout</strong> dans l’application (barre de navigation, accueil, connexion, espace membre, annuaire membres et exports PDF ANAPCIWI).
+                    </span>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoSyncFaviconFromLogo}
+                      onChange={(e) => setAutoSyncFaviconFromLogo(e.target.checked)}
+                      className="mt-0.5 accent-[#FF8A00] w-4 h-4 shrink-0"
+                    />
+                    <span>
+                      Générer automatiquement le <strong>favicon (64×64 PNG)</strong> à partir du logo principal téléversé.
+                    </span>
+                  </label>
+                </div>
+
+                <div className="pt-1 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={savingBranding}
+                    onClick={() => void handleSaveBranding()}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#FF8A00] text-[#050505] text-xs font-semibold hover:bg-[#ff9c26] disabled:opacity-50 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    {savingBranding
+                      ? 'Enregistrement dans Firebase...'
+                      : 'Enregistrer le logo et le favicon dans Firebase'}
+                  </button>
+                  {brandingDirty && (
+                    <span className="text-xs font-medium text-[#FF8A00]">
+                      Modifications non enregistrées
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Territory & Quartiers Editor (Bonoua, Bondoukou, etc.) */}
+          <div className="p-6 rounded-xl border border-neutral-200 bg-white space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-4">
+              <div>
+                <h2 className="font-display font-bold text-lg text-[#050505] flex items-center gap-2">
+                  <Edit3 className="w-5 h-5 text-[#FF8A00]" />
+                  Gestion des quartiers par commune (Bonoua, Bondoukou...)
+                </h2>
+                <p className="text-xs text-[#777777] mt-1">
+                  Ajoutez, renommez ou supprimez des noms de quartiers. Les listes enregistrées alimentent immédiatement la recherche automatique lors des inscriptions et sur la carte.
+                </p>
+              </div>
+              <select
+                value={selectedTerritoryForEdit?.id || ''}
+                onChange={(e) => setEditingTerritoryId(e.target.value)}
+                className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-xs sm:text-sm font-medium"
+              >
+                {territories.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.city} ({t.region}) — {t.quartiers.length} quartiers
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedTerritoryForEdit && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={newQuartierName}
+                    onChange={(e) => setNewQuartierName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddQuartierToTerritory();
+                      }
+                    }}
+                    placeholder={`Ajouter un nouveau quartier à ${selectedTerritoryForEdit.city}...`}
+                    className="flex-1 px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-[#FF8A00]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddQuartierToTerritory}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#050505] text-white text-xs font-semibold hover:bg-neutral-800 cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-4 h-4 text-[#FF8A00]" />
+                    Ajouter ce quartier
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                  {editableQuartiers.map((qName, idx) => (
+                    <div
+                      key={`${selectedTerritoryForEdit.id}-q-${idx}`}
+                      className="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-neutral-50"
+                    >
+                      <input
+                        type="text"
+                        value={qName}
+                        onChange={(e) => handleUpdateQuartierItem(idx, e.target.value)}
+                        aria-label={`Nom du quartier ${idx + 1}`}
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded border border-neutral-300 bg-white text-xs sm:text-sm text-[#050505] focus:outline-none focus:border-[#FF8A00]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveQuartierItem(idx)}
+                        aria-label={`Supprimer ${qName}`}
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded-md cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-100">
+                  <span className="text-xs text-[#777777]">
+                    {editableQuartiers.filter((q) => q.trim()).length} quartiers configurés pour{' '}
+                    <strong className="text-[#050505]">{selectedTerritoryForEdit.city}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={savingQuartiers}
+                    onClick={() => void handleSaveTerritoryQuartiers()}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#FF8A00] text-[#050505] text-xs font-semibold hover:bg-[#ff9c26] disabled:opacity-50 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    {savingQuartiers
+                      ? 'Enregistrement...'
+                      : 'Enregistrer les modifications dans Firebase'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Live Counters & Demo Data Control */}
           <div className="p-6 rounded-xl border border-neutral-200 bg-neutral-50 space-y-4">
             <div className="flex items-center gap-2">
               <Database className="w-5 h-5 text-[#FF8A00]" />
               <h2 className="font-display font-bold text-lg text-[#050505]">
-                Jeu de données de démonstration (Tests initiaux vs Production)
+                Compteurs en temps réel & Nettoyage des données
               </h2>
             </div>
             <p className="text-xs text-neutral-700 leading-relaxed">
-              Vous pouvez injecter dans Firestore un jeu d’essai réaliste pour Bondoukou (clairement marqué <code className="font-mono">isDemo: true</code>), puis le purger intégralement en un clic avant la mise en production sans affecter les vrais inscrits.
+              Les statistiques publiques démarrent à 0 et évoluent en temps réel à chaque nouvelle inscription ou centrale enregistrée. Vous pouvez recalculer les compteurs globaux ou purger d’éventuels enregistrements marqués <code className="font-mono">isDemo: true</code>.
             </p>
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 disabled={busyAction}
-                onClick={() => void handleSeedDemo()}
-                className="px-4 py-2.5 rounded-lg bg-[#050505] text-white text-xs font-semibold hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+                onClick={() => void handleRecomputeStats()}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#050505] text-white text-xs font-semibold hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
               >
-                Charger les données de démonstration Bondoukou
+                <RefreshCw className="w-3.5 h-3.5 text-[#FF8A00]" />
+                Recalculer les compteurs temps réel
               </button>
               <button
                 type="button"
@@ -768,6 +1225,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="px-4 py-2.5 rounded-lg border border-red-300 bg-white text-red-700 text-xs font-semibold hover:bg-red-50 disabled:opacity-50 cursor-pointer"
               >
                 Purger toutes les données de démonstration
+              </button>
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={() => void handleSeedDemo()}
+                className="px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 text-xs font-medium hover:border-[#050505] disabled:opacity-50 cursor-pointer"
+              >
+                Charger un jeu d’essai (tests uniquement)
               </button>
             </div>
           </div>

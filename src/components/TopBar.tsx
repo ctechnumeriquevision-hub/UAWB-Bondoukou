@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { BRAND_ASSETS } from '../types/uawb';
 import { useAuth } from '../contexts/AuthContext';
+import { useBranding } from '../contexts/BrandingContext';
 
 export type AppSection =
   | 'accueil'
+  | 'membres'
   | 'carte'
   | 'espace'
   | 'implantation'
@@ -20,17 +21,19 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => {
   const { firebaseUser, isAdmin, isAnapciwiRep } = useAuth();
+  const { logoUrl } = useBranding();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems: Array<{ id: AppSection; label: string; show: boolean }> = [
     { id: 'accueil', label: 'Accueil', show: true },
+    { id: 'membres', label: 'Membres', show: true },
     { id: 'carte', label: 'Cartographie', show: true },
     { id: 'actualites', label: 'Actualités', show: true },
     { id: 'anapciwi', label: 'ANAPCIWI', show: Boolean(isAdmin || isAnapciwiRep) },
     { id: 'admin', label: 'Administration', show: isAdmin },
   ];
 
-  const visibleNav = navItems.filter((item) => item.show).slice(0, 5);
+  const visibleNav = navItems.filter((item) => item.show);
 
   const handleNav = (id: AppSection) => {
     onNavigate(id);
@@ -39,7 +42,7 @@ export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => 
 
   return (
     <header className="no-print sticky top-0 z-40 w-full max-w-full bg-[#050505] text-white border-b border-white/10">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
         {/* Zone 1: Brand mark & single-line wordmark */}
         <button
           type="button"
@@ -47,7 +50,7 @@ export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => 
           className="flex items-center gap-2 sm:gap-3 text-left min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8A00] rounded"
         >
           <img
-            src={BRAND_ASSETS.logo}
+            src={logoUrl}
             alt="Logo Union des Acteurs du WiFi de Bondoukou"
             referrerPolicy="no-referrer"
             className="w-8 h-8 sm:w-9 sm:h-9 rounded-md object-cover border border-white/15 shrink-0"
@@ -58,7 +61,7 @@ export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => 
         </button>
 
         {/* Zone 2: Clean single-line navigation links */}
-        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-neutral-300">
+        <nav className="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium text-neutral-300">
           {visibleNav.map((item) => {
             const active = activeSection === item.id;
             return (

@@ -14,22 +14,26 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useBranding } from '../contexts/BrandingContext';
+import { compressUploadedImage } from '../lib/imageUtils';
 import {
   authEmailToPhoneDisplay,
   isSyntheticPhoneAuthEmail,
   isValidPhoneInput,
 } from '../lib/phoneAuth';
 import { saveActorRegistration } from '../services/uawbService';
+import { QuartierAutocomplete } from './QuartierAutocomplete';
 import {
-  BRAND_ASSETS,
   type AnapciwiStatus,
   type ExperienceDuration,
   type OwnershipRole,
+  type StationPublic,
   type Territory,
 } from '../types/uawb';
 
 interface AuthRegistrationViewProps {
   territories: Territory[];
+  stations?: StationPublic[];
   initialMode?: 'register' | 'login';
   onComplete: () => void;
   onOpenPrivacy: () => void;
@@ -37,10 +41,12 @@ interface AuthRegistrationViewProps {
 
 export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
   territories,
+  stations = [],
   initialMode = 'register',
   onComplete,
   onOpenPrivacy,
 }) => {
+  const { logoUrl } = useBranding();
   const {
     firebaseUser,
     actorPublic,
@@ -76,8 +82,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
   const [email, setEmail] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
   const [unionId, setUnionId] = useState('union_bondoukou');
-  const [quartier, setQuartier] = useState('Zanzan');
-  const [customQuartier, setCustomQuartier] = useState('');
+  const [quartier, setQuartier] = useState('');
   const [experienceYears, setExperienceYears] = useState<ExperienceDuration>('1_3_ans');
   const [hasStation, setHasStation] = useState(true);
   const [stationCountDeclared, setStationCountDeclared] = useState(1);
@@ -154,12 +159,28 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
     }
   }, [actorPublic, actorPrivate, firebaseUser]);
 
-  const handleFileUpload = (
+  const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     target: 'photo' | 'proof'
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setErrorMsg(null);
+    if (file.type.startsWith('image/')) {
+      try {
+        const compressed = await compressUploadedImage(file, target === 'photo' ? 512 : 960);
+        if (compressed.length < 480000) {
+          if (target === 'photo') setPhotoUrl(compressed);
+          else setAnapciwiProofUrl(compressed);
+        } else {
+          setErrorMsg('Image encore trop volumineuse après compression (limite ~350 Ko).');
+        }
+      } catch {
+        setErrorMsg("Impossible de traiter l'image sélectionnée.");
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string' && reader.result.length < 480000) {
@@ -228,7 +249,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
     setErrorMsg(null);
     clearAuthError();
 
-    const finalQuartier = quartier === '__autre__' ? customQuartier.trim() : quartier;
+    const finalQuartier = quartier.trim();
 
     if (!firebaseUser) {
       if (useEmailAuth) {
@@ -334,7 +355,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
         <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
           <div className="bg-[#050505] text-white p-7 flex items-center gap-4 border-b border-white/10">
             <img
-              src={BRAND_ASSETS.logo}
+              src={logoUrl}
               alt="Logo UAWB"
               referrerPolicy="no-referrer"
               className="w-12 h-12 rounded-lg object-cover border border-white/15 shrink-0"
@@ -749,10 +770,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
                 onChange={(e) => {
                   const nextId = e.target.value;
                   setUnionId(nextId);
-                  const found = territories.find((t) => t.id === nextId);
-                  if (found && found.quartiers.length > 0) {
-                    setQuartier(found.quartiers[0]);
-                  }
+                  setQuartier('');
                 }}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 bg-white text-sm"
               >
@@ -766,30 +784,28 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-neutral-700 mb-1.5">
-                Quartier de résidence *
+                Quartier de résidence / secteur * (recherche automatique)
               </label>
-              <select
+              <QuartierAutocomplete
                 value={quartier}
-                onChange={(e) => setQuartier(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 bg-white text-sm"
-              >
-                {(selectedTerritory?.quartiers || ['Zanzan', 'Kamagaya', 'Lycée']).map((q) => (
-                  <option key={q} value={q}>
-                    {q}
-                  </option>
-                ))}
-                <option value="__autre__">Autre quartier / localité voisine</option>
-              </select>
-              {quartier === '__autre__' && (
-                <input
-                  type="text"
-                  required
-                  value={customQuartier}
-                  onChange={(e) => setCustomQuartier(e.target.value)}
-                  placeholder="Précisez le nom du quartier ou village"
-                  className="mt-2 w-full px-3.5 py-2 rounded-lg border border-neutral-300 text-sm"
-                />
-              )}
+                onChange={setQuartier}
+                quartiers={
+                  selectedTerritory?.quartiers || [
+                    'Zanzan',
+                    'Kamagaya',
+                    'Lycée',
+                  ]
+                }
+                stationsInCity={stations.filter(
+                  (s) => s.city === (selectedTerritory?.city || 'Bondoukou')
+                )}
+                placeholder={`Tapez votre quartier à ${
+                  selectedTerritory?.city || 'Bonoua / Bondoukou'
+                }...`}
+              />
+              <p className="text-[11px] text-[#777777] mt-1">
+                Commencez à saisir le nom du quartier pour trouver la zone exacte et voir le nombre de bases déjà installées. S’il n’apparaît pas, écrivez-le simplement.
+              </p>
             </div>
           </div>
 

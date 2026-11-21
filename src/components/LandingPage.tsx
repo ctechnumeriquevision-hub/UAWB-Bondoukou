@@ -1,8 +1,9 @@
 import React from 'react';
-import { ArrowRight, Compass, MapPin, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRight, Building2, Compass, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { BRAND_ASSETS, type NewsArticle, type PublicStats, NEWS_CATEGORY_LABELS } from '../types/uawb';
 import type { AppSection } from './TopBar';
 import { useAuth } from '../contexts/AuthContext';
+import { useBranding } from '../contexts/BrandingContext';
 
 interface LandingPageProps {
   stats: PublicStats;
@@ -18,6 +19,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenPrivacy,
 }) => {
   const { firebaseUser } = useAuth();
+  const { logoUrl } = useBranding();
 
   const kpiItems = [
     { label: 'Acteurs recensés', value: stats.totalActors },
@@ -60,7 +62,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="lg:col-span-7 flex flex-col justify-center">
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 text-xs text-neutral-400">
                 <img
-                  src={BRAND_ASSETS.logo}
+                  src={logoUrl}
                   alt="Emblème UAWB"
                   referrerPolicy="no-referrer"
                   className="w-8 h-8 rounded object-cover border border-white/15 shrink-0"
@@ -171,7 +173,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Quick Operational Modules */}
       <section className="py-14 bg-neutral-50 border-b border-neutral-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <button
               type="button"
               onClick={() => onNavigate('carte')}
@@ -179,10 +181,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               <MapPin className="w-5 h-5 text-[#FF8A00] mb-4" />
               <h3 className="font-display font-bold text-base text-[#050505] mb-1.5 group-hover:text-[#FF8A00] transition-colors">
-                Carte interactive de Bondoukou
+                Cartographie interactive
               </h3>
               <p className="text-sm text-[#777777] leading-relaxed">
-                Consultez les zones couvertes, les secteurs peu desservis et la densité d’installations.
+                Consultez les bases déjà installées, la vue satellite et les zones d’opportunité.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('membres')}
+              className="text-left p-6 rounded-xl border border-neutral-200 bg-white hover:border-[#FF8A00] transition-colors cursor-pointer group"
+            >
+              <Building2 className="w-5 h-5 text-[#FF8A00] mb-4" />
+              <h3 className="font-display font-bold text-base text-[#050505] mb-1.5 group-hover:text-[#FF8A00] transition-colors">
+                Membres & Secteurs occupés
+              </h3>
+              <p className="text-sm text-[#777777] leading-relaxed">
+                Consultez les membres inscrits et les bases qu’ils occupent par quartier et commune.
               </p>
             </button>
 
@@ -239,48 +255,54 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {news.slice(0, 2).map((item) => (
-              <article
-                key={item.id}
-                className="rounded-xl border border-neutral-200 overflow-hidden bg-white flex flex-col"
-              >
-                <div className="h-52 bg-neutral-100 overflow-hidden">
-                  {item.imageUrl ? (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-[#050505] text-[#FF8A00]">
-                      <ShieldCheck className="w-8 h-8" />
-                    </div>
-                  )}
-                </div>
-                <div className="p-6 flex-1 flex flex-col">
-                  <div className="flex items-center gap-2 text-xs text-[#777777] mb-2">
-                    <span>{NEWS_CATEGORY_LABELS[item.category]}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{item.dateLabel}</span>
-                    {item.isDemo && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[#FF8A00] font-medium">Démonstration</span>
-                      </>
+          {news.length === 0 ? (
+            <div className="p-8 rounded-xl border border-neutral-200 bg-neutral-50 text-center text-sm text-[#777777]">
+              Aucun communiqué officiel publié pour le moment. Les actualités et comptes rendus ajoutés par le bureau apparaîtront ici en temps réel.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {news.slice(0, 2).map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-xl border border-neutral-200 overflow-hidden bg-white flex flex-col"
+                >
+                  <div className="h-52 bg-neutral-100 overflow-hidden">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-[#050505] text-[#FF8A00]">
+                        <ShieldCheck className="w-8 h-8" />
+                      </div>
                     )}
                   </div>
-                  <h3 className="font-display font-bold text-lg text-[#050505] mb-2">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-[#777777] leading-relaxed line-clamp-3">
-                    {item.description}
-                  </p>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="p-6 flex-1 flex flex-col">
+                    <div className="flex items-center gap-2 text-xs text-[#777777] mb-2">
+                      <span>{NEWS_CATEGORY_LABELS[item.category]}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.dateLabel}</span>
+                      {item.isDemo && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#FF8A00] font-medium">Démonstration</span>
+                        </>
+                      )}
+                    </div>
+                    <h3 className="font-display font-bold text-lg text-[#050505] mb-2">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-[#777777] leading-relaxed line-clamp-3">
+                      {item.description}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -289,7 +311,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="flex items-center gap-4">
             <img
-              src={BRAND_ASSETS.logo}
+              src={logoUrl}
               alt="UAWB"
               referrerPolicy="no-referrer"
               className="w-10 h-10 rounded-md object-cover border border-white/15"

@@ -76,7 +76,12 @@ export async function recomputePublicStats(): Promise<void> {
     let projectsCount = 0;
 
     try {
-      const actorsSnap = await getDocs(collection(db, 'actors_public'));
+      const actorsSnap = await getDocs(
+        query(
+          collection(db, 'actors_public'),
+          where('accountStatus', 'in', ['pending_verification', 'verified'])
+        )
+      );
       actorsCount = actorsSnap.size;
       actorsSnap.forEach((d) => {
         const data = d.data() as ActorPublic;
@@ -89,11 +94,10 @@ export async function recomputePublicStats(): Promise<void> {
         }
       });
     } catch {
-      // Non-admin user cannot list all actors_public; read existing global stats and preserve actor counts
       const existingSnap = await getDoc(doc(db, 'public_stats', 'global'));
       if (existingSnap.exists()) {
         const prev = existingSnap.data() as PublicStats;
-        actorsCount = prev.totalActors || 1;
+        actorsCount = prev.totalActors || 0;
         anapciwiMembers = prev.anapciwiMembers || 0;
         anapciwiNonMembers = prev.anapciwiNonMembers || 0;
         anapciwiPending = prev.anapciwiPending || 0;
@@ -245,6 +249,9 @@ export async function saveActorRegistration(input: RegisterActorInput): Promise<
   };
   if (input.commune?.trim()) {
     publicData.commune = input.commune.trim().slice(0, 80);
+  }
+  if (input.photoUrl?.trim()) {
+    publicData.photoUrl = input.photoUrl.slice(0, 500000);
   }
 
   const privateData: Record<string, unknown> = {
@@ -754,9 +761,20 @@ export async function deleteNewsArticle(newsId: string): Promise<void> {
   }
 }
 
-export async function saveTerritory(input: Territory): Promise<void> {
+export async function saveTerritory(
+  input: Territory,
+  auditContext?: { adminUid: string; adminEmail?: string; details?: string }
+): Promise<void> {
   const tid = input.id || makeId('union');
   const path = `territories/${tid}`;
+  const cleanQuartiers = Array.from(
+    new Set(
+      input.quartiers
+        .map((q) => q.trim().slice(0, 80))
+        .filter((q) => q.length > 0)
+    )
+  ).slice(0, 120);
+
   try {
     const existing = await getDoc(doc(db, 'territories', tid));
     const payload: Record<string, unknown> = {
@@ -765,7 +783,7 @@ export async function saveTerritory(input: Territory): Promise<void> {
       city: input.city.trim().slice(0, 80),
       unionName: input.unionName.trim().slice(0, 120),
       unionCode: input.unionCode.trim().slice(0, 24),
-      quartiers: input.quartiers.slice(0, 60),
+      quartiers: cleanQuartiers,
       centerLat: Number(input.centerLat),
       centerLng: Number(input.centerLng),
       isActive: Boolean(input.isActive),
@@ -782,6 +800,65 @@ export async function saveTerritory(input: Territory): Promise<void> {
         createdAt: serverTimestamp(),
       });
     }
+
+    if (auditContext) {
+      await logAuditAction({
+        actorUid: auditContext.adminUid,
+        actorEmail: auditContext.adminEmail,
+        actionType: 'TERRITORY_UPDATE',
+        targetCollection: 'territories',
+        targetId: tid,
+        details:
+          auditContext.details ||
+          `Mise à jour du territoire ${input.city} (${cleanQuartiers.length} quartiers)`,
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function saveAppBranding(params: {
+  logoUrl: string;
+  faviconUrl: string;
+  applyLogoEverywhere: boolean;
+  updatedBy: string;
+  updatedByEmail?: string;
+}): Promise<void> {
+  const path = 'app_settings/branding';
+  try {
+    const ref = doc(db, 'app_settings', 'branding');
+    const existing = await getDoc(ref);
+    const payload = {
+      id: 'branding',
+      logoUrl: params.logoUrl.slice(0, 500000),
+      faviconUrl: params.faviconUrl.slice(0, 500000),
+      applyLogoEverywhere: Boolean(params.applyLogoEverywhere),
+      updatedBy: params.updatedBy,
+      updatedAt: serverTimestamp(),
+    };
+    if (existing.exists()) {
+      await updateDoc(ref, {
+        logoUrl: payload.logoUrl,
+        faviconUrl: payload.faviconUrl,
+        applyLogoEverywhere: payload.applyLogoEverywhere,
+        updatedBy: payload.updatedBy,
+        updatedAt: payload.updatedAt,
+      });
+    } else {
+      await setDoc(ref, payload);
+    }
+
+    await logAuditAction({
+      actorUid: params.updatedBy,
+      actorEmail: params.updatedByEmail,
+      actionType: 'BRANDING_UPDATE',
+      targetCollection: 'app_settings',
+      targetId: 'branding',
+      details: `Mise à jour logo principal (${
+        params.applyLogoEverywhere ? 'appliqué partout' : 'logo principal uniquement'
+      }) et favicon`,
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }

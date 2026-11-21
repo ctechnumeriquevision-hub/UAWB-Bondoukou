@@ -12,6 +12,7 @@ import {
   UserCog,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useBranding } from '../contexts/BrandingContext';
 import { SUPER_ADMIN_EMAIL } from '../lib/geo';
 import { isSyntheticPhoneAuthEmail } from '../lib/phoneAuth';
 import {
@@ -21,7 +22,6 @@ import {
 } from '../services/uawbService';
 import {
   ANAPCIWI_LABELS,
-  BRAND_ASSETS,
   EXPERIENCE_LABELS,
   NEWS_CATEGORY_LABELS,
   OWNERSHIP_LABELS,
@@ -64,6 +64,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({
     sendAdminVerificationEmail,
     refreshAuthUser,
   } = useAuth();
+  const { logoUrl } = useBranding();
   const [activeTab, setActiveTab] = useState<'centrales' | 'projets' | 'notifications' | 'contact'>(
     'centrales'
   );
@@ -185,7 +186,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({
       <div className="p-6 rounded-xl bg-[#050505] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex items-start sm:items-center gap-4">
           <img
-            src={actorPrivate?.photoUrl || BRAND_ASSETS.logo}
+            src={actorPublic.photoUrl || actorPrivate?.photoUrl || logoUrl}
             alt={actorPublic.fullName}
             referrerPolicy="no-referrer"
             className="w-14 h-14 rounded-xl object-cover border border-white/15 shrink-0"

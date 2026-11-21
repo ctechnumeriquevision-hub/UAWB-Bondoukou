@@ -16,6 +16,8 @@ import {
   type Territory,
 } from '../types/uawb';
 import { MapLocationPicker } from './MapLocationPicker';
+import { QuartierAutocomplete } from './QuartierAutocomplete';
+import { compressUploadedImage } from '../lib/imageUtils';
 
 interface StationManagerProps {
   stations: StationPublic[];
@@ -101,18 +103,19 @@ export const StationManager: React.FC<StationManagerProps> = ({
     setShowForm(true);
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string' && reader.result.length < 480000) {
-        setPhotoUrl(reader.result);
+    try {
+      const compressed = await compressUploadedImage(file, 800);
+      if (compressed.length <= 480000) {
+        setPhotoUrl(compressed);
       } else {
         setErrorMsg('Photo trop volumineuse (max ~350 Ko).');
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setErrorMsg("Impossible de lire l'image sélectionnée.");
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -264,17 +267,13 @@ export const StationManager: React.FC<StationManagerProps> = ({
               <label className="block text-xs font-medium text-neutral-700 mb-1.5">
                 Quartier *
               </label>
-              <select
+              <QuartierAutocomplete
                 value={quartier}
-                onChange={(e) => setQuartier(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 bg-white text-sm"
-              >
-                {(selectedTerritory?.quartiers || ['Zanzan', 'Lycée', 'Kamagaya']).map((q) => (
-                  <option key={q} value={q}>
-                    {q}
-                  </option>
-                ))}
-              </select>
+                onChange={setQuartier}
+                quartiers={selectedTerritory?.quartiers || []}
+                stationsInCity={stations.filter((s) => s.city === city)}
+                placeholder="Rechercher ou saisir un quartier..."
+              />
             </div>
 
             <div>

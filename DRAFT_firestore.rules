@@ -79,7 +79,7 @@ service cloud.firestore {
         && (!('commune' in data) || (data.commune is string && data.commune.size() <= 80))
         && data.unionName is string && data.unionName.size() >= 3 && data.unionName.size() <= 120
         && data.unionCode is string && data.unionCode.size() >= 2 && data.unionCode.size() <= 24
-        && data.quartiers is list && data.quartiers.size() <= 60
+        && data.quartiers is list && data.quartiers.size() <= 120
         && (data.quartiers.size() == 0 || (data.quartiers[0] is string && data.quartiers[0].size() <= 80))
         && data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90
         && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
@@ -90,7 +90,7 @@ service cloud.firestore {
 
     function isValidActorPublic(data) {
       return data.keys().hasAll(['uid', 'fullName', 'businessName', 'region', 'city', 'quartier', 'unionId', 'experienceYears', 'hasStation', 'stationCountDeclared', 'ownershipRole', 'anapciwiStatus', 'accountStatus', 'role', 'consentShareAnapciwi', 'isDemo', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'fullName', 'businessName', 'region', 'city', 'commune', 'quartier', 'unionId', 'experienceYears', 'hasStation', 'stationCountDeclared', 'ownershipRole', 'anapciwiStatus', 'accountStatus', 'role', 'consentShareAnapciwi', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'businessName', 'region', 'city', 'commune', 'quartier', 'unionId', 'experienceYears', 'hasStation', 'stationCountDeclared', 'ownershipRole', 'anapciwiStatus', 'accountStatus', 'role', 'consentShareAnapciwi', 'photoUrl', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
         && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 120
@@ -107,6 +107,7 @@ service cloud.firestore {
         && data.accountStatus in ['pending_verification', 'verified', 'suspended']
         && data.role in ['member', 'local_admin', 'super_admin', 'anapciwi_rep']
         && data.consentShareAnapciwi is bool
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500000))
         && data.isDemo is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -306,6 +307,17 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAppBranding(data) {
+      return data.keys().hasAll(['id', 'logoUrl', 'faviconUrl', 'applyLogoEverywhere', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'logoUrl', 'faviconUrl', 'applyLogoEverywhere', 'updatedBy', 'updatedAt'])
+        && data.id == 'branding'
+        && data.logoUrl is string && data.logoUrl.size() <= 500000
+        && data.faviconUrl is string && data.faviconUrl.size() <= 500000
+        && data.applyLogoEverywhere is bool
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
     // --- COLLECTION RULES ---
 
     match /admins/{uid} {
@@ -340,8 +352,14 @@ service cloud.firestore {
     }
 
     match /actors_public/{uid} {
-      allow get: if isValidId(uid) && (isOwnerUid(uid) || isAdmin() || (isAnapciwiRep() && existing().consentShareAnapciwi == true));
+      allow get: if isValidId(uid) && (
+        existing().accountStatus in ['pending_verification', 'verified']
+        || isOwnerUid(uid)
+        || isAdmin()
+        || (isAnapciwiRep() && existing().consentShareAnapciwi == true)
+      );
       allow list: if isBootstrappedSuperAdmin()
+        || existing().accountStatus in ['pending_verification', 'verified']
         || (isVerifiedUser() && existing().uid == request.auth.uid);
       allow create: if isValidId(uid) && isVerifiedUser() && isValidActorPublic(incoming())
         && incoming().createdAt == request.time
@@ -368,7 +386,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName', 'businessName', 'region', 'city', 'commune', 'quartier', 'unionId',
               'experienceYears', 'hasStation', 'stationCountDeclared', 'ownershipRole',
-              'anapciwiStatus', 'consentShareAnapciwi', 'updatedAt'
+              'anapciwiStatus', 'consentShareAnapciwi', 'photoUrl', 'updatedAt'
             ]))
         );
       allow delete: if isValidId(uid) && isAdmin();
@@ -610,6 +628,20 @@ service cloud.firestore {
           'totalZones', 'totalProjects', 'updatedAt'
         ]);
       allow delete: if false;
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if settingId == 'branding';
+      allow list: if false;
+      allow create: if settingId == 'branding' && isAdmin() && isValidAppBranding(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if settingId == 'branding' && isAdmin() && isValidAppBranding(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['logoUrl', 'faviconUrl', 'applyLogoEverywhere', 'updatedBy', 'updatedAt']);
+      allow delete: if settingId == 'branding' && isSuperAdmin();
     }
   }
 }

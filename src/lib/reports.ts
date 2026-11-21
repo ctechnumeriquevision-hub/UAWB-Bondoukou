@@ -29,12 +29,13 @@ export interface ReportExportPayload {
   authorizedActors: ActorPublic[];
   stations: StationPublic[];
   quartierBreakdown: Array<{ quartier: string; actors: number; stations: number }>;
+  logoUrl?: string;
 }
 
 export async function exportAnapciwiPdf(payload: ReportExportPayload): Promise<void> {
-  const { report, authorizedActors, stations, quartierBreakdown } = payload;
+  const { report, authorizedActors, stations, quartierBreakdown, logoUrl } = payload;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const logoData = await loadImageAsDataUrl(BRAND_ASSETS.logo);
+  const logoData = await loadImageAsDataUrl(logoUrl || BRAND_ASSETS.logo);
 
   // Header band
   doc.setFillColor(5, 5, 5);

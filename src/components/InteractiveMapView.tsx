@@ -9,7 +9,7 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { Filter, Info, Layers, MapPin, Search, ShieldAlert } from 'lucide-react';
-import { BONDOUKOU_CENTER } from '../lib/geo';
+import { BONDOUKOU_CENTER, BONOUA_CENTER } from '../lib/geo';
 import { LeafletMapFallback } from './LeafletMapFallback';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -23,12 +23,21 @@ import {
   type Territory,
 } from '../types/uawb';
 
+export interface MapFocusTarget {
+  city: string;
+  quartier?: string;
+  lat?: number;
+  lng?: number;
+  nonce: number;
+}
+
 interface InteractiveMapViewProps {
   stations: StationPublic[];
   stationPrivates: Record<string, StationPrivate>;
   zones: CoverageZone[];
   projects: ImplantationProject[];
   territories: Territory[];
+  focusTarget?: MapFocusTarget | null;
 }
 
 type SelectedItem =
@@ -206,6 +215,7 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
   zones,
   projects,
   territories,
+  focusTarget,
 }) => {
   const { firebaseUser, isAdmin } = useAuth();
   const placesLib = useMapsLibrary('places');
@@ -218,16 +228,31 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
   >([]);
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
-  const [cityFilter, setCityFilter] = useState<string>('Bondoukou');
+  const [cityFilter, setCityFilter] = useState<string>('all');
   const [quartierFilter, setQuartierFilter] = useState<string>('all');
   const [showStationRadii, setShowStationRadii] = useState(true);
   const [showZones, setShowZones] = useState(true);
   const [showProjects, setShowProjects] = useState(true);
+  const [googleMapType, setGoogleMapType] = useState<'roadmap' | 'hybrid'>('roadmap');
 
   const [cameraTarget, setCameraTarget] = useState<{ center: { lat: number; lng: number }; zoom: number }>({
-    center: BONDOUKOU_CENTER,
-    zoom: 14,
+    center: BONOUA_CENTER,
+    zoom: 7,
   });
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    setCityFilter(focusTarget.city || 'all');
+    setQuartierFilter(focusTarget.quartier || 'all');
+    if (focusTarget.lat !== undefined && focusTarget.lng !== undefined) {
+      setCameraTarget({ center: { lat: focusTarget.lat, lng: focusTarget.lng }, zoom: 16 });
+    } else {
+      const t = territories.find((item) => item.city === focusTarget.city);
+      if (t) {
+        setCameraTarget({ center: { lat: t.centerLat, lng: t.centerLng }, zoom: 14 });
+      }
+    }
+  }, [focusTarget, territories]);
 
   const [selected, setSelected] = useState<SelectedItem | null>(null);
   const [selectedMarker, setSelectedMarker] =
@@ -390,24 +415,36 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setCameraTarget({ center: BONDOUKOU_CENTER, zoom: 16 })}
+            onClick={() => {
+              setCityFilter('Bonoua');
+              setQuartierFilter('all');
+              setCameraTarget({ center: BONOUA_CENTER, zoom: 14 });
+            }}
             className="px-3 py-2 rounded-lg border border-neutral-300 text-xs font-medium hover:border-[#FF8A00] cursor-pointer whitespace-nowrap"
           >
-            Échelle Quartier
+            Bonoua
           </button>
           <button
             type="button"
-            onClick={() => setCameraTarget({ center: BONDOUKOU_CENTER, zoom: 14 })}
+            onClick={() => {
+              setCityFilter('Bondoukou');
+              setQuartierFilter('all');
+              setCameraTarget({ center: BONDOUKOU_CENTER, zoom: 14 });
+            }}
             className="px-3 py-2 rounded-lg border border-neutral-300 text-xs font-medium hover:border-[#FF8A00] cursor-pointer whitespace-nowrap"
           >
-            Ville de Bondoukou
+            Bondoukou
           </button>
           <button
             type="button"
-            onClick={() => setCameraTarget({ center: BONDOUKOU_CENTER, zoom: 11 })}
+            onClick={() => {
+              setCityFilter('all');
+              setQuartierFilter('all');
+              setCameraTarget({ center: { lat: 6.8, lng: -4.2 }, zoom: 7 });
+            }}
             className="px-3 py-2 rounded-lg border border-neutral-300 text-xs font-medium hover:border-[#FF8A00] cursor-pointer whitespace-nowrap"
           >
-            Vue Régionale
+            Vue Côte d’Ivoire
           </button>
         </div>
       </div>
@@ -601,11 +638,40 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 min-w-0">
           {apiKey ? (
-            <div className="w-full h-[460px] sm:h-[540px] rounded-xl overflow-hidden border border-neutral-300 bg-neutral-100">
+            <div className="w-full h-[460px] sm:h-[540px] rounded-xl overflow-hidden border border-neutral-300 bg-neutral-100 relative">
+              <div
+                role="group"
+                aria-label="Mode d'affichage de la carte"
+                className="absolute top-3 right-3 z-20 inline-flex rounded-lg border border-neutral-300 bg-white/95 backdrop-blur-sm shadow-md p-0.5 text-xs font-semibold"
+              >
+                <button
+                  type="button"
+                  onClick={() => setGoogleMapType('roadmap')}
+                  className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                    googleMapType === 'roadmap'
+                      ? 'bg-[#050505] text-white'
+                      : 'text-neutral-700 hover:bg-neutral-100'
+                  }`}
+                >
+                  Plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGoogleMapType('hybrid')}
+                  className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                    googleMapType === 'hybrid'
+                      ? 'bg-[#FF8A00] text-[#050505]'
+                      : 'text-neutral-700 hover:bg-neutral-100'
+                  }`}
+                >
+                  Satellite
+                </button>
+              </div>
               <GoogleMapView
                 mapId="DEMO_MAP_ID"
-                defaultCenter={BONDOUKOU_CENTER}
-                defaultZoom={14}
+                mapTypeId={googleMapType}
+                defaultCenter={BONOUA_CENTER}
+                defaultZoom={7}
                 gestureHandling="greedy"
                 internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
                 onClick={() => {

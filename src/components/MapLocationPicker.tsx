@@ -39,6 +39,7 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([]);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [googleMapType, setGoogleMapType] = useState<'roadmap' | 'hybrid'>('roadmap');
 
   useEffect(() => {
     if (!placesLib || searchQuery.trim().length < 2) {
@@ -167,8 +168,37 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
 
       {apiKey ? (
         <div className={`w-full ${heightClass} rounded-xl overflow-hidden border border-neutral-300 relative`}>
+          <div
+            role="group"
+            aria-label="Mode d'affichage"
+            className="absolute top-2.5 right-2.5 z-20 inline-flex rounded-lg border border-neutral-300 bg-white/95 backdrop-blur-sm shadow-md p-0.5 text-xs font-semibold"
+          >
+            <button
+              type="button"
+              onClick={() => setGoogleMapType('roadmap')}
+              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                googleMapType === 'roadmap'
+                  ? 'bg-[#050505] text-white'
+                  : 'text-neutral-700 hover:bg-neutral-100'
+              }`}
+            >
+              Plan
+            </button>
+            <button
+              type="button"
+              onClick={() => setGoogleMapType('hybrid')}
+              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                googleMapType === 'hybrid'
+                  ? 'bg-[#FF8A00] text-[#050505]'
+                  : 'text-neutral-700 hover:bg-neutral-100'
+              }`}
+            >
+              Satellite
+            </button>
+          </div>
           <GoogleMapView
             mapId="DEMO_MAP_ID"
+            mapTypeId={googleMapType}
             defaultCenter={{ lat: lat || BONDOUKOU_CENTER.lat, lng: lng || BONDOUKOU_CENTER.lng }}
             defaultZoom={15}
             gestureHandling="greedy"

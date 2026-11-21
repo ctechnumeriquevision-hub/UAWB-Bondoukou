@@ -9,11 +9,11 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useBranding } from '../contexts/BrandingContext';
 import { exportAnapciwiExcel, exportAnapciwiPdf } from '../lib/reports';
 import { generateAnapciwiReport, logAuditAction } from '../services/uawbService';
 import {
   ANAPCIWI_LABELS,
-  BRAND_ASSETS,
   type ActorPrivate,
   type ActorPublic,
   type AnapciwiReport,
@@ -34,7 +34,8 @@ export const AnapciwiSpace: React.FC<AnapciwiSpaceProps> = ({
   reports,
 }) => {
   const { firebaseUser, actorPublic, isAdmin, isAnapciwiRep } = useAuth();
-  const [cityFilter, setCityFilter] = useState('Bondoukou');
+  const { logoUrl } = useBranding();
+  const [cityFilter, setCityFilter] = useState('Toutes');
   const [periodLabel, setPeriodLabel] = useState(
     `Trimestre ${Math.floor(new Date().getMonth() / 3) + 1} — ${new Date().getFullYear()}`
   );
@@ -169,6 +170,7 @@ export const AnapciwiSpace: React.FC<AnapciwiSpaceProps> = ({
       authorizedActors,
       stations: cityStations,
       quartierBreakdown,
+      logoUrl,
     });
     await logAuditAction({
       actorUid: firebaseUser.uid,
@@ -206,7 +208,7 @@ export const AnapciwiSpace: React.FC<AnapciwiSpaceProps> = ({
       <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-neutral-200 pb-6">
         <div className="flex items-center gap-4">
           <img
-            src={BRAND_ASSETS.logo}
+            src={logoUrl}
             alt="Logo UAWB"
             referrerPolicy="no-referrer"
             className="w-12 h-12 rounded-lg object-cover border border-neutral-200"
@@ -227,8 +229,9 @@ export const AnapciwiSpace: React.FC<AnapciwiSpaceProps> = ({
             onChange={(e) => setCityFilter(e.target.value)}
             className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-sm"
           >
-            <option value="Bondoukou">Bondoukou</option>
             <option value="Toutes">Toutes les villes</option>
+            <option value="Bonoua">Bonoua</option>
+            <option value="Bondoukou">Bondoukou</option>
           </select>
         </div>
       </div>
@@ -453,7 +456,7 @@ export const AnapciwiSpace: React.FC<AnapciwiSpaceProps> = ({
         <div className="flex items-center justify-between border-b border-neutral-200 pb-4">
           <div className="flex items-center gap-3">
             <img
-              src={BRAND_ASSETS.logo}
+              src={logoUrl}
               alt="Logo UAWB"
               referrerPolicy="no-referrer"
               className="w-10 h-10 rounded object-cover"

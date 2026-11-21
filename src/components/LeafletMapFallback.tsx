@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { CoverageZone, ImplantationProject, StationPublic } from '../types/uawb';
@@ -57,8 +57,12 @@ export const LeafletMapFallback: React.FC<LeafletMapFallbackProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const streetLayerRef = useRef<L.TileLayer | null>(null);
+  const satelliteLayerRef = useRef<L.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+
+  const [mapMode, setMapMode] = useState<'plan' | 'satellite'>('plan');
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -69,10 +73,28 @@ export const LeafletMapFallback: React.FC<LeafletMapFallbackProps> = ({
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
-    }).addTo(map);
+    });
+
+    const satImagery = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics',
+        maxZoom: 19,
+      }
+    );
+    const satLabels = L.tileLayer(
+      'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        opacity: 0.9,
+      }
+    );
+    const satelliteGroup = L.layerGroup([satImagery, satLabels]);
+
+    streetLayer.addTo(map);
 
     const layerGroup = L.layerGroup().addTo(map);
     map.on('click', () => {
@@ -81,6 +103,8 @@ export const LeafletMapFallback: React.FC<LeafletMapFallbackProps> = ({
 
     mapRef.current = map;
     layerGroupRef.current = layerGroup;
+    streetLayerRef.current = streetLayer;
+    satelliteLayerRef.current = satelliteGroup;
 
     const timer = setTimeout(() => {
       map.invalidateSize();
@@ -91,8 +115,25 @@ export const LeafletMapFallback: React.FC<LeafletMapFallbackProps> = ({
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
+      streetLayerRef.current = null;
+      satelliteLayerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const street = streetLayerRef.current;
+    const satellite = satelliteLayerRef.current;
+    if (!map || !street || !satellite) return;
+
+    if (mapMode === 'satellite') {
+      if (map.hasLayer(street)) map.removeLayer(street);
+      if (!map.hasLayer(satellite)) satellite.addTo(map);
+    } else {
+      if (map.hasLayer(satellite)) map.removeLayer(satellite);
+      if (!map.hasLayer(street)) street.addTo(map);
+    }
+  }, [mapMode]);
 
   useEffect(() => {
     if (mapRef.current) {
@@ -185,7 +226,7 @@ export const LeafletMapFallback: React.FC<LeafletMapFallbackProps> = ({
         title: `${st.stationName} (${st.quartier})`,
       }).addTo(group);
       marker.bindPopup(
-        `<div style="font-size:12px;"><strong>${escapeHtml(st.stationName)}</strong><br/>${escapeHtml(st.quartier)} · ${escapeHtml(st.sector)}<br/>Exploitant : ${escapeHtml(st.operatorName)}<br/>Statut : ${isActive ? 'Active' : 'Inactive'}</div>`
+        `<div style="font-size:12px;"><strong>${escapeHtml(st.stationName)}</strong><br/>${escapeHtml(st.city)} · ${escapeHtml(st.quartier)} · ${escapeHtml(st.sector)}<br/>Exploitant : ${escapeHtml(st.operatorName)}<br/>Statut : ${isActive ? 'Active' : 'Inactive'}</div>`
       );
       marker.on('click', (ev) => {
         L.DomEvent.stopPropagation(ev);
@@ -209,9 +250,34 @@ export const LeafletMapFallback: React.FC<LeafletMapFallbackProps> = ({
   }, [stations, zones, projects, showStationRadii, showZones, selected]);
 
   return (
-    <div
-      ref={containerRef}
-      className="w-full h-[460px] sm:h-[540px] rounded-xl overflow-hidden border border-neutral-300 bg-neutral-100 relative z-0"
-    />
+    <div className="w-full h-[460px] sm:h-[540px] rounded-xl overflow-hidden border border-neutral-300 bg-neutral-100 relative">
+      <div
+        role="group"
+        aria-label="Mode d'affichage de la carte"
+        className="absolute top-3 right-3 z-[400] inline-flex rounded-lg border border-neutral-300 bg-white/95 backdrop-blur-sm shadow-md p-0.5 text-xs font-semibold"
+      >
+        <button
+          type="button"
+          onClick={() => setMapMode('plan')}
+          className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+            mapMode === 'plan' ? 'bg-[#050505] text-white' : 'text-neutral-700 hover:bg-neutral-100'
+          }`}
+        >
+          Plan
+        </button>
+        <button
+          type="button"
+          onClick={() => setMapMode('satellite')}
+          className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+            mapMode === 'satellite'
+              ? 'bg-[#FF8A00] text-[#050505]'
+              : 'text-neutral-700 hover:bg-neutral-100'
+          }`}
+        >
+          Satellite
+        </button>
+      </div>
+      <div ref={containerRef} className="w-full h-full relative z-0" />
+    </div>
   );
 };

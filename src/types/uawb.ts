@@ -74,6 +74,7 @@ export interface ActorPublic {
   accountStatus: AccountStatus;
   role: Exclude<UserRole, 'visitor'>;
   consentShareAnapciwi: boolean;
+  photoUrl?: string;
   isDemo: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -263,6 +264,15 @@ export interface AdminRoleRecord {
   assignedCity: string;
   grantedBy: string;
   createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AppBrandingSettings {
+  id: 'branding';
+  logoUrl: string;
+  faviconUrl: string;
+  applyLogoEverywhere: boolean;
+  updatedBy: string;
   updatedAt?: unknown;
 }
 

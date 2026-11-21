@@ -7,25 +7,19 @@ import { AnapciwiSpace } from './components/AnapciwiSpace';
 import { AuthRegistrationView } from './components/AuthRegistrationView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ImplantationManager } from './components/ImplantationManager';
-import { InteractiveMapView } from './components/InteractiveMapView';
+import { InteractiveMapView, type MapFocusTarget } from './components/InteractiveMapView';
 import { LandingPage } from './components/LandingPage';
 import { MemberDashboard } from './components/MemberDashboard';
+import { MembersDirectoryView } from './components/MembersDirectoryView';
 import { NewsSection } from './components/NewsSection';
 import { PrivacyModal } from './components/PrivacyModal';
 import { type AppSection, TopBar } from './components/TopBar';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { BrandingProvider, useBranding } from './contexts/BrandingContext';
 import { db, handleFirestoreError, OperationType } from './lib/firebase';
-import {
-  DEFAULT_TERRITORIES,
-  DEMO_PREVIEW_NEWS,
-  DEMO_PREVIEW_STATIONS,
-  DEMO_PREVIEW_STATS,
-  DEMO_PREVIEW_ZONES,
-  SUPER_ADMIN_EMAIL,
-} from './lib/geo';
+import { mergeTerritoriesWithDefaults, SUPER_ADMIN_EMAIL } from './lib/geo';
 import { getSharedReportById } from './services/uawbService';
 import {
-  BRAND_ASSETS,
   type ActorPrivate,
   type ActorPublic,
   type AnapciwiReport,
@@ -45,6 +39,7 @@ const SharedReportView: React.FC<{
   token: string;
   onExit: () => void;
 }> = ({ reportId, token, onExit }) => {
+  const { logoUrl } = useBranding();
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState<AnapciwiReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +108,7 @@ const SharedReportView: React.FC<{
             <div className="flex items-center justify-between border-b border-neutral-200 pb-5">
               <div className="flex items-center gap-4">
                 <img
-                  src={BRAND_ASSETS.logo}
+                  src={logoUrl}
                   alt="Logo UAWB"
                   referrerPolicy="no-referrer"
                   className="w-12 h-12 rounded-lg object-cover border border-neutral-200"
@@ -191,6 +186,7 @@ const MainShell: React.FC = () => {
   const [activeSection, setActiveSection] = useState<AppSection>('accueil');
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [mapFocusTarget, setMapFocusTarget] = useState<MapFocusTarget | null>(null);
 
   // URL Query check for shared ANAPCIWI report
   const [sharedParams, setSharedParams] = useState<{ reportId: string; token: string } | null>(() => {
@@ -201,7 +197,6 @@ const MainShell: React.FC = () => {
   });
 
   // Firestore real-time states
-  const [hasGlobalStatsDoc, setHasGlobalStatsDoc] = useState(false);
   const [liveStats, setLiveStats] = useState<PublicStats | null>(null);
   const [liveTerritories, setLiveTerritories] = useState<Territory[]>([]);
   const [liveStations, setLiveStations] = useState<StationPublic[]>([]);
@@ -233,11 +228,27 @@ const MainShell: React.FC = () => {
     const unsubStats = onSnapshot(
       doc(db, 'public_stats', 'global'),
       (snap) => {
-        setHasGlobalStatsDoc(snap.exists());
         setLiveStats(snap.exists() ? (snap.data() as PublicStats) : null);
       },
       () => {
         // Ignore if stats document not yet initialized
+      }
+    );
+
+    const actorsSource = isBootstrappedSuper
+      ? collection(db, 'actors_public')
+      : query(
+          collection(db, 'actors_public'),
+          where('accountStatus', 'in', ['pending_verification', 'verified'])
+        );
+
+    const unsubActors = onSnapshot(
+      actorsSource,
+      (snap) => {
+        setActors(snap.docs.map((d) => d.data() as ActorPublic));
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'actors_public');
       }
     );
 
@@ -308,6 +319,7 @@ const MainShell: React.FC = () => {
 
     return () => {
       unsubStats();
+      unsubActors();
       unsubTerritories();
       unsubStations();
       unsubZones();
@@ -321,7 +333,6 @@ const MainShell: React.FC = () => {
       setStationPrivates({});
       setProjects([]);
       setNotifications([]);
-      setActors([]);
       setActorPrivates({});
       setReports([]);
       setAuditLogs([]);
@@ -373,22 +384,11 @@ const MainShell: React.FC = () => {
       }
     );
 
-    let unsubActors: (() => void) | undefined;
     let unsubActorPrivs: (() => void) | undefined;
     let unsubReports: (() => void) | undefined;
     let unsubLogs: (() => void) | undefined;
 
     if (isBootstrappedSuper) {
-      unsubActors = onSnapshot(
-        collection(db, 'actors_public'),
-        (snap) => {
-          setActors(snap.docs.map((d) => d.data() as ActorPublic));
-        },
-        (err) => {
-          handleFirestoreError(err, OperationType.LIST, 'actors_public');
-        }
-      );
-
       unsubActorPrivs = onSnapshot(
         collection(db, 'actors_private'),
         (snap) => {
@@ -429,28 +429,22 @@ const MainShell: React.FC = () => {
       unsubPrivStations();
       unsubProjects();
       unsubNotifs();
-      if (unsubActors) unsubActors();
       if (unsubActorPrivs) unsubActorPrivs();
       if (unsubReports) unsubReports();
       if (unsubLogs) unsubLogs();
     };
   }, [authReady, firebaseUser, isBootstrappedSuper]);
 
-  // Show clean demo preview data only before initial Firestore seeding/activity
-  const isUninitialized =
-    !hasGlobalStatsDoc &&
-    liveStations.length === 0 &&
-    liveZones.length === 0 &&
-    liveNews.length === 0;
+  const territories = useMemo(
+    () => mergeTerritoriesWithDefaults(liveTerritories),
+    [liveTerritories]
+  );
+  const stations = liveStations;
+  const zones = liveZones;
+  const news = liveNews;
 
-  const territories = liveTerritories.length > 0 ? liveTerritories : DEFAULT_TERRITORIES;
-  const stations = isUninitialized ? DEMO_PREVIEW_STATIONS : liveStations;
-  const zones = isUninitialized ? DEMO_PREVIEW_ZONES : liveZones;
-  const news = isUninitialized ? DEMO_PREVIEW_NEWS : liveNews;
-
+  // Real-time live counters starting strictly from 0 (no demo fallback data)
   const stats: PublicStats = useMemo(() => {
-    if (liveStats) return liveStats;
-    if (isUninitialized) return DEMO_PREVIEW_STATS;
     return {
       totalActors: actors.length,
       totalStations: stations.length,
@@ -462,9 +456,11 @@ const MainShell: React.FC = () => {
       anapciwiNonMembers: actors.filter((a) => a.anapciwiStatus === 'non_membre').length,
       anapciwiPending: actors.filter((a) => a.anapciwiStatus === 'en_cours').length,
       totalZones: zones.length,
-      totalProjects: projects.length,
+      totalProjects: isBootstrappedSuper
+        ? projects.length
+        : Math.max(liveStats?.totalProjects ?? 0, projects.length),
     };
-  }, [liveStats, isUninitialized, actors, stations, zones, projects]);
+  }, [actors, stations, zones, projects.length, isBootstrappedSuper, liveStats]);
 
   const handleNavigate = (section: AppSection) => {
     setActiveSection(section);
@@ -528,6 +524,20 @@ const MainShell: React.FC = () => {
             zones={zones}
             projects={projects}
             territories={territories}
+            focusTarget={mapFocusTarget}
+          />
+        )}
+
+        {activeSection === 'membres' && (
+          <MembersDirectoryView
+            actors={actors}
+            stations={stations}
+            territories={territories}
+            onInspectOnMap={(target) => {
+              setMapFocusTarget({ ...target, nonce: Date.now() });
+              handleNavigate('carte');
+            }}
+            onJoinClick={() => handleNavigate('inscription')}
           />
         )}
 
@@ -536,6 +546,7 @@ const MainShell: React.FC = () => {
         {activeSection === 'inscription' && (
           <AuthRegistrationView
             territories={territories}
+            stations={stations}
             initialMode="register"
             onComplete={() => handleNavigate('espace')}
             onOpenPrivacy={() => setPrivacyOpen(true)}
@@ -546,6 +557,7 @@ const MainShell: React.FC = () => {
           (!firebaseUser || needsRegistration ? (
             <AuthRegistrationView
               territories={territories}
+              stations={stations}
               initialMode="login"
               onComplete={() => handleNavigate('espace')}
               onOpenPrivacy={() => setPrivacyOpen(true)}
@@ -604,13 +616,15 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        {mapsApiKey ? (
-          <APIProvider apiKey={mapsApiKey} language="fr" region="CI">
+        <BrandingProvider>
+          {mapsApiKey ? (
+            <APIProvider apiKey={mapsApiKey} language="fr" region="CI">
+              <MainShell />
+            </APIProvider>
+          ) : (
             <MainShell />
-          </APIProvider>
-        ) : (
-          <MainShell />
-        )}
+          )}
+        </BrandingProvider>
       </AuthProvider>
     </ErrorBoundary>
   );
