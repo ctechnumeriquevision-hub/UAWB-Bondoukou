@@ -37,7 +37,6 @@ jobs:
 
       - name: Compiler l'application
         env:
-          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
         run: npm run build
 
