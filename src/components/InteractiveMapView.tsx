@@ -10,6 +10,7 @@ import {
 } from '@vis.gl/react-google-maps';
 import { Filter, Info, Layers, MapPin, Search, ShieldAlert } from 'lucide-react';
 import { BONDOUKOU_CENTER } from '../lib/geo';
+import { LeafletMapFallback } from './LeafletMapFallback';
 import { useAuth } from '../contexts/AuthContext';
 import {
   INSTALL_TYPE_LABELS,
@@ -337,6 +338,42 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
+  const localPlaceMatches = useMemo(() => {
+    if (apiKey || placeSearch.trim().length < 2) return [];
+    const q = placeSearch.trim().toLowerCase();
+    const items: Array<{ label: string; lat: number; lng: number; zoom: number }> = [];
+    territories.forEach((t) => {
+      if (t.city.toLowerCase().includes(q) || t.region.toLowerCase().includes(q)) {
+        items.push({ label: `${t.city} (${t.region})`, lat: t.centerLat, lng: t.centerLng, zoom: 13 });
+      }
+    });
+    stations.forEach((st) => {
+      if (
+        st.stationName.toLowerCase().includes(q) ||
+        st.quartier.toLowerCase().includes(q) ||
+        st.sector.toLowerCase().includes(q)
+      ) {
+        items.push({
+          label: `${st.stationName} — ${st.quartier}`,
+          lat: st.approxLat,
+          lng: st.approxLng,
+          zoom: 16,
+        });
+      }
+    });
+    zones.forEach((z) => {
+      if (z.name.toLowerCase().includes(q) || z.quartier.toLowerCase().includes(q)) {
+        items.push({
+          label: `${z.name} (${z.quartier})`,
+          lat: z.centerLat,
+          lng: z.centerLng,
+          zoom: 15,
+        });
+      }
+    });
+    return items.slice(0, 6);
+  }, [apiKey, placeSearch, territories, stations, zones]);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header & Scale Controls */}
@@ -395,7 +432,11 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
               type="text"
               value={placeSearch}
               onChange={(e) => setPlaceSearch(e.target.value)}
-              placeholder="Centrer sur un lieu (Google Maps)..."
+              placeholder={
+                apiKey
+                  ? 'Centrer sur un lieu (Google Maps)...'
+                  : 'Centrer sur un quartier, zone ou centrale...'
+              }
               className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-neutral-300 bg-white text-sm focus:outline-none focus:border-[#FF8A00]"
             />
             {placeSuggestions.length > 0 && (
@@ -408,6 +449,27 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
                       className="w-full text-left px-3 py-2 text-xs hover:bg-neutral-50 border-b border-neutral-100 last:border-b-0 cursor-pointer"
                     >
                       {s.placePrediction?.text.text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {localPlaceMatches.length > 0 && (
+              <ul className="absolute z-30 left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                {localPlaceMatches.map((item, idx) => (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCameraTarget({
+                          center: { lat: item.lat, lng: item.lng },
+                          zoom: item.zoom,
+                        });
+                        setPlaceSearch('');
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs hover:bg-neutral-50 border-b border-neutral-100 last:border-b-0 cursor-pointer"
+                    >
+                      {item.label}
                     </button>
                   </li>
                 ))}
@@ -639,9 +701,20 @@ export const InteractiveMapView: React.FC<InteractiveMapViewProps> = ({
               </GoogleMapView>
             </div>
           ) : (
-            <div className="h-96 rounded-xl border border-neutral-200 bg-neutral-50 flex items-center justify-center p-6 text-center text-sm text-[#777777]">
-              La carte Google Maps nécessite une clé API configurée.
-            </div>
+            <LeafletMapFallback
+              center={cameraTarget.center}
+              zoom={cameraTarget.zoom}
+              stations={filteredStations}
+              zones={filteredZones}
+              projects={visibleProjects}
+              showStationRadii={showStationRadii}
+              showZones={showZones}
+              selected={selected}
+              onSelect={(item) => {
+                setSelectedMarker(null);
+                setSelected(item);
+              }}
+            />
           )}
         </div>
 

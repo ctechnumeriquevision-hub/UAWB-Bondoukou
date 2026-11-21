@@ -8,6 +8,7 @@ import {
 } from '@vis.gl/react-google-maps';
 import { Crosshair, MapPin, Search } from 'lucide-react';
 import { BONDOUKOU_CENTER } from '../lib/geo';
+import { LeafletLocationPickerFallback } from './LeafletLocationPickerFallback';
 
 interface MapLocationPickerProps {
   lat: number;
@@ -189,9 +190,12 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
           </GoogleMapView>
         </div>
       ) : (
-        <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900">
-          Clé Google Maps non détectée. Saisissez les coordonnées manuellement ou utilisez le GPS du téléphone.
-        </div>
+        <LeafletLocationPickerFallback
+          lat={lat}
+          lng={lng}
+          onChange={(nextLat, nextLng) => onChange(nextLat, nextLng)}
+          heightClass={heightClass}
+        />
       )}
 
       <div className="grid grid-cols-2 gap-3">
