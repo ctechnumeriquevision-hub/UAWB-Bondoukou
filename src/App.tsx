@@ -210,8 +210,8 @@ const MainShell: React.FC = () => {
   const [reports, setReports] = useState<AnapciwiReport[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
 
-  // Google Maps Tier 2 Quota Exceeded event listener
   useEffect(() => {
+    (window as unknown as { __UAWB_MOUNTED__?: boolean }).__UAWB_MOUNTED__ = true;
     const onQuota = () => setQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', onQuota);
     return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
@@ -512,6 +512,7 @@ const MainShell: React.FC = () => {
           <LandingPage
             stats={stats}
             news={news}
+            stations={stations}
             onNavigate={handleNavigate}
             onOpenPrivacy={() => setPrivacyOpen(true)}
           />

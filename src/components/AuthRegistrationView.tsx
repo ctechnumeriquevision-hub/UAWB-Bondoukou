@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   HelpCircle,
   Info,
   Lock,
+  LogOut,
   Mail,
   Phone,
   ShieldCheck,
@@ -39,6 +42,11 @@ interface AuthRegistrationViewProps {
   onOpenPrivacy: () => void;
 }
 
+const FIREBASE_PROVIDERS_URL =
+  'https://console.firebase.google.com/project/gen-lang-client-0832174179/authentication/providers';
+const FIREBASE_SETTINGS_URL =
+  'https://console.firebase.google.com/project/gen-lang-client-0832174179/authentication/settings';
+
 export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
   territories,
   stations = [],
@@ -56,6 +64,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
     sendPasswordReset,
     logout,
     authError,
+    authErrorCode,
     clearAuthError,
   } = useAuth();
 
@@ -100,6 +109,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
+  const [postRegisterReady, setPostRegisterReady] = useState(false);
 
   const selectedTerritory =
     territories.find((t) => t.id === unionId) || territories[0];
@@ -300,6 +310,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
         : 'non_membre';
 
     setSaving(true);
+    const wasAlreadySignedIn = Boolean(firebaseUser);
     try {
       let activeUid = firebaseUser?.uid;
       if (!activeUid) {
@@ -337,19 +348,26 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
       });
 
       setSavedToast(true);
-      const phoneToPrefill = whatsappPhone;
-      const passToPrefill = password;
-      try {
-        await logout();
-      } catch {
-        // non-blocking
-      }
-      setLoginIdentifier(phoneToPrefill);
-      setLoginPassword(passToPrefill);
-      setTimeout(() => {
+      if (!wasAlreadySignedIn) {
+        const identifierToPrefill = useEmailAuth ? email.trim() : whatsappPhone.trim();
+        const passToPrefill = password;
+        try {
+          await logout();
+        } catch {
+          // non-blocking
+        }
+        setLoginIdentifier(identifierToPrefill);
+        setLoginPassword(passToPrefill);
+        setPostRegisterReady(true);
         setAuthMode('login');
         setSavedToast(false);
-      }, 1000);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        setTimeout(() => {
+          setSavedToast(false);
+          onComplete();
+        }, 750);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Erreur lors de l'enregistrement.");
     } finally {
@@ -358,6 +376,61 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
   };
 
   const displayedError = errorMsg || authError;
+  const needsEmailProviderHelp =
+    authErrorCode === 'auth/operation-not-allowed' ||
+    Boolean(displayedError && displayedError.includes('Authentication → Sign-in method'));
+  const needsAuthorizedDomainHelp =
+    authErrorCode === 'auth/unauthorized-domain' ||
+    Boolean(displayedError && displayedError.includes('Authorized domains'));
+
+  const renderFirebaseAuthSetupHelp = () => {
+    if (!needsEmailProviderHelp && !needsAuthorizedDomainHelp) return null;
+    return (
+      <div className="p-4 sm:p-5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 space-y-3 text-xs sm:text-sm">
+        <div className="flex items-start gap-2.5">
+          <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+          <div className="space-y-1.5">
+            <div className="font-bold text-amber-950">
+              {needsEmailProviderHelp
+                ? 'Activation requise dans Firebase Console (1 seule fois)'
+                : 'Autorisation de votre domaine GitHub Pages requise dans Firebase'}
+            </div>
+            {needsEmailProviderHelp ? (
+              <ol className="list-decimal pl-4 space-y-1 text-xs leading-relaxed text-amber-900">
+                <li>
+                  Ouvrez <strong>Firebase Authentication → Sign-in method</strong> via le bouton ci-dessous (connecté avec <code className="bg-amber-100 px-1 rounded">ctechnumeriquevision@gmail.com</code>).
+                </li>
+                <li>
+                  Cliquez sur <strong>Adresse e-mail / Mot de passe</strong> (<em>Email/Password</em>).
+                </li>
+                <li>
+                  Activez le premier interrupteur <strong>Activer</strong> (laissez l’option sans mot de passe désactivée) puis cliquez sur <strong>Enregistrer</strong>.
+                </li>
+                <li>
+                  Revenez sur cette page et validez à nouveau : l’inscription par téléphone et mot de passe fonctionnera aussitôt.
+                </li>
+              </ol>
+            ) : (
+              <p className="text-xs leading-relaxed text-amber-900">
+                Ajoutez <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono">{typeof window !== 'undefined' ? window.location.hostname : 'votre-site.github.io'}</code> dans <strong>Authentication → Settings → Authorized domains</strong> puis réessayez.
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <a
+            href={needsEmailProviderHelp ? FIREBASE_PROVIDERS_URL : FIREBASE_SETTINGS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#050505] text-white text-xs font-semibold hover:bg-neutral-800 transition-colors"
+          >
+            Ouvrir Firebase Console
+            <ExternalLink className="w-3.5 h-3.5 text-[#FF8A00]" />
+          </a>
+        </div>
+      </div>
+    );
+  };
 
   // Unauthenticated Login View
   if (!firebaseUser && authMode === 'login') {
@@ -405,19 +478,31 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
           </div>
 
           <div className="p-7 space-y-5">
+            {postRegisterReady && (
+              <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <span>
+                  Inscription enregistrée avec succès ! Votre numéro et votre mot de passe sont déjà renseignés ci-dessous. Appuyez sur <strong>Continuer</strong> pour accéder directement à l’accueil en étant connecté(e).
+                </span>
+              </div>
+            )}
+
             {displayedError && (
-              <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex items-start justify-between gap-3">
-                <span>{displayedError}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorMsg(null);
-                    clearAuthError();
-                  }}
-                  className="text-xs underline shrink-0 cursor-pointer"
-                >
-                  Fermer
-                </button>
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex items-start justify-between gap-3">
+                  <span>{displayedError}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      clearAuthError();
+                    }}
+                    className="text-xs underline shrink-0 cursor-pointer"
+                  >
+                    Fermer
+                  </button>
+                </div>
+                {renderFirebaseAuthSetupHelp()}
               </div>
             )}
 
@@ -476,7 +561,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
                 disabled={loginLoading}
                 className="w-full py-3.5 px-5 rounded-lg bg-[#FF8A00] text-[#050505] font-semibold text-sm hover:bg-[#ff9c26] disabled:opacity-50 transition-colors cursor-pointer min-h-[48px]"
               >
-                {loginLoading ? 'Connexion en cours...' : 'Se connecter à mon espace'}
+                {loginLoading ? 'Connexion en cours...' : 'Continuer et accéder à l’accueil'}
               </button>
             </form>
 
@@ -550,7 +635,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
               ? 'Mettre à jour mon profil professionnel'
               : 'Inscription professionnelle UAWB'}
           </h1>
-          {!firebaseUser && (
+          {!firebaseUser ? (
             <button
               type="button"
               onClick={() => {
@@ -563,13 +648,28 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
               <Lock className="w-3.5 h-3.5 text-[#FF8A00]" />
               Déjà inscrit ? Se connecter
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                void logout();
+                setAuthMode('login');
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-neutral-300 bg-white text-xs font-semibold text-neutral-700 hover:border-[#050505] cursor-pointer self-start sm:self-auto"
+            >
+              <LogOut className="w-3.5 h-3.5 text-[#FF8A00]" />
+              Changer de compte
+            </button>
           )}
         </div>
       </div>
 
       {displayedError && (
-        <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          {displayedError}
+        <div className="mb-6 space-y-3">
+          <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+            {displayedError}
+          </div>
+          {renderFirebaseAuthSetupHelp()}
         </div>
       )}
       {savedToast && (

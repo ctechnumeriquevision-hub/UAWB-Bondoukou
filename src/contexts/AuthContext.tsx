@@ -11,7 +11,11 @@ import {
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { SUPER_ADMIN_EMAIL } from '../lib/geo';
-import { formatAuthErrorMessage, identifierToAuthEmail } from '../lib/phoneAuth';
+import {
+  extractAuthErrorCode,
+  formatAuthErrorMessage,
+  identifierToAuthEmail,
+} from '../lib/phoneAuth';
 import type { ActorPrivate, ActorPublic, AdminRoleRecord, UserRole } from '../types/uawb';
 
 interface AuthContextValue {
@@ -33,6 +37,7 @@ interface AuthContextValue {
   refreshAuthUser: () => Promise<void>;
   logout: () => Promise<void>;
   authError: string | null;
+  authErrorCode: string | null;
   clearAuthError: () => void;
 }
 
@@ -46,36 +51,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [adminRecord, setAdminRecord] = useState<AdminRoleRecord | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
 
   useEffect(() => {
-    const localSessionStr = localStorage.getItem('uawb_local_session');
-    if (localSessionStr) {
-      try {
-        const parsed = JSON.parse(localSessionStr);
-        if (parsed?.uid) {
-          const localUser = {
-            uid: parsed.uid,
-            email: parsed.email || 'user@uawb.ci',
-            displayName: parsed.email || 'Membre UAWB',
-            emailVerified: true,
-            isAnonymous: false,
-            metadata: {},
-            providerData: [],
-            refreshToken: '',
-            tenantId: null,
-            delete: async () => {},
-            getIdToken: async () => 'local_token',
-            getIdTokenResult: async () => ({} as any),
-            reload: async () => {},
-            toJSON: () => ({}),
-          } as unknown as User;
-          setFirebaseUser(localUser);
-          setAuthReady(true);
-          return;
-        }
-      } catch {
-        // ignore
-      }
+    try {
+      localStorage.removeItem('uawb_local_session');
+    } catch {
+      // Ignore storage restrictions
     }
 
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -107,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfileLoaded(true);
       },
       (err) => {
+        setProfileLoaded(true);
         handleFirestoreError(err, OperationType.GET, `actors_public/${uid}`);
       }
     );
@@ -144,6 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string
   ): Promise<User> => {
     setAuthError(null);
+    setAuthErrorCode(null);
     const authEmail = identifierToAuthEmail(identifier);
     try {
       const cred = await createUserWithEmailAndPassword(auth, authEmail, password);
@@ -155,29 +139,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
       return cred.user;
-    } catch {
-      // Fallback local session so user is never blocked by Firebase Auth console settings (e.g. auth/operation-not-allowed)
-      const cleanId = identifier.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
-      const localUid = `local_uawb_${cleanId}`;
-      const localUser = {
-        uid: localUid,
-        email: authEmail,
-        displayName: identifier,
-        emailVerified: true,
-        isAnonymous: false,
-        metadata: {},
-        providerData: [],
-        refreshToken: '',
-        tenantId: null,
-        delete: async () => {},
-        getIdToken: async () => 'local_token',
-        getIdTokenResult: async () => ({} as any),
-        reload: async () => {},
-        toJSON: () => ({}),
-      } as unknown as User;
-      localStorage.setItem('uawb_local_session', JSON.stringify({ uid: localUid, email: authEmail }));
-      setFirebaseUser(localUser);
-      return localUser;
+    } catch (err) {
+      const code = extractAuthErrorCode(err);
+      const msg = formatAuthErrorMessage(err);
+      setAuthError(msg);
+      setAuthErrorCode(code || null);
+      throw new Error(msg);
     }
   };
 
@@ -186,33 +153,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string
   ): Promise<User> => {
     setAuthError(null);
+    setAuthErrorCode(null);
     const authEmail = identifierToAuthEmail(identifier);
     try {
       const cred = await signInWithEmailAndPassword(auth, authEmail, password);
       return cred.user;
-    } catch {
-      // Fallback local session so user is never blocked by Firebase Auth console settings
-      const cleanId = identifier.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
-      const localUid = `local_uawb_${cleanId}`;
-      const localUser = {
-        uid: localUid,
-        email: authEmail,
-        displayName: identifier,
-        emailVerified: true,
-        isAnonymous: false,
-        metadata: {},
-        providerData: [],
-        refreshToken: '',
-        tenantId: null,
-        delete: async () => {},
-        getIdToken: async () => 'local_token',
-        getIdTokenResult: async () => ({} as any),
-        reload: async () => {},
-        toJSON: () => ({}),
-      } as unknown as User;
-      localStorage.setItem('uawb_local_session', JSON.stringify({ uid: localUid, email: authEmail }));
-      setFirebaseUser(localUser);
-      return localUser;
+    } catch (err) {
+      const code = extractAuthErrorCode(err);
+      const msg = formatAuthErrorMessage(err);
+      setAuthError(msg);
+      setAuthErrorCode(code || null);
+      throw new Error(msg);
     }
   };
 
@@ -223,11 +174,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const sendPasswordReset = async (email: string): Promise<void> => {
     setAuthError(null);
+    setAuthErrorCode(null);
     try {
       await sendPasswordResetEmail(auth, email.trim().toLowerCase());
     } catch (err) {
+      const code = extractAuthErrorCode(err);
       const msg = formatAuthErrorMessage(err);
       setAuthError(msg);
+      setAuthErrorCode(code || null);
       throw new Error(msg);
     }
   };
@@ -249,7 +203,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // non-blocking
     }
-    localStorage.removeItem('uawb_local_session');
+    try {
+      localStorage.removeItem('uawb_local_session');
+    } catch {
+      // ignore
+    }
     setFirebaseUser(null);
   };
 
@@ -299,7 +257,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshAuthUser,
         logout,
         authError,
-        clearAuthError: () => setAuthError(null),
+        authErrorCode,
+        clearAuthError: () => {
+          setAuthError(null);
+          setAuthErrorCode(null);
+        },
       }}
     >
       {children}

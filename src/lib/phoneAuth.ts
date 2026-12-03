@@ -46,11 +46,17 @@ export function authEmailToPhoneDisplay(email?: string | null): string | null {
   return `+${match[1]}`;
 }
 
+export function extractAuthErrorCode(err: unknown): string {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    return String((err as { code?: unknown }).code || '');
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  const match = msg.match(/auth\/[a-z0-9-]+/i);
+  return match ? match[0].toLowerCase() : '';
+}
+
 export function formatAuthErrorMessage(err: unknown): string {
-  const code =
-    typeof err === 'object' && err !== null && 'code' in err
-      ? String((err as { code?: unknown }).code)
-      : '';
+  const code = extractAuthErrorCode(err);
   const msg = err instanceof Error ? err.message : String(err);
 
   if (code === 'auth/email-already-in-use' || msg.includes('email-already-in-use')) {
@@ -77,6 +83,12 @@ export function formatAuthErrorMessage(err: unknown): string {
   }
   if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
     return 'La méthode « Adresse e-mail / Mot de passe » doit être activée dans Firebase Console (Authentication → Sign-in method) pour enregistrer les comptes par téléphone et mot de passe.';
+  }
+  if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+    return `Ce domaine (${typeof window !== 'undefined' ? window.location.hostname : 'GitHub Pages'}) doit être ajouté dans Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
+  if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
+    return 'Connexion réseau impossible vers Firebase Authentication. Vérifiez votre accès internet et réessayez.';
   }
   return msg || 'Erreur d’authentification.';
 }

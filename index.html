@@ -15,6 +15,54 @@
   </head>
   <body class="bg-[#FFFFFF] text-[#050505] antialiased selection:bg-[#FF8A00]/20 selection:text-[#050505]">
     <div id="root"></div>
+    <script>
+      (function () {
+        var bootErrors = [];
+        window.addEventListener('error', function (ev) {
+          if (window.__UAWB_MOUNTED__) return;
+          var msg = (ev && (ev.message || (ev.target && ev.target.src))) || 'Erreur de chargement du module';
+          bootErrors.push(String(msg));
+        }, true);
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (window.__UAWB_MOUNTED__) return;
+          var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Erreur asynchrone au démarrage';
+          bootErrors.push(reason);
+        });
+        setTimeout(function () {
+          if (window.__UAWB_MOUNTED__) return;
+          var root = document.getElementById('root');
+          if (!root || root.children.length > 0) return;
+          var isGithubIo = /\.github\.io$/i.test(window.location.hostname || '');
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'min-height:100vh;background:#050505;color:#fff;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;';
+          var card = document.createElement('div');
+          card.style.cssText = 'max-width:520px;width:100%;background:#111;border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:24px;';
+          var h = document.createElement('h1');
+          h.style.cssText = 'font-size:18px;font-weight:700;color:#FF8A00;margin:0 0 10px 0;';
+          h.textContent = 'UAWB — Chargement interrompu';
+          var p = document.createElement('p');
+          p.style.cssText = 'font-size:14px;line-height:1.5;color:#e5e5e5;margin:0 0 14px 0;';
+          p.textContent = isGithubIo
+            ? "La page n’a pas pu démarrer. Sur GitHub, vérifiez dans Settings → Pages → Source que « GitHub Actions » est bien sélectionné (et non « Deploy from a branch »), puis attendez la fin du workflow « Deployer UAWB sur GitHub Pages »."
+            : "L’application n’a pas pu charger ses scripts de démarrage. Rechargez la page pour réessayer.";
+          card.appendChild(h);
+          card.appendChild(p);
+          if (bootErrors.length > 0) {
+            var det = document.createElement('div');
+            det.style.cssText = 'font-size:12px;color:#fca5a5;background:rgba(220,38,38,0.12);border:1px solid rgba(220,38,38,0.3);border-radius:8px;padding:10px;margin-bottom:14px;word-break:break-word;';
+            det.textContent = bootErrors.slice(0, 2).join(' | ');
+            card.appendChild(det);
+          }
+          var btn = document.createElement('button');
+          btn.textContent = 'Recharger la page';
+          btn.style.cssText = 'background:#FF8A00;color:#050505;border:none;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer;';
+          btn.onclick = function () { window.location.reload(); };
+          card.appendChild(btn);
+          wrap.appendChild(card);
+          root.appendChild(wrap);
+        }, 4500);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

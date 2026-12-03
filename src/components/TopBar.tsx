@@ -20,9 +20,12 @@ interface TopBarProps {
 }
 
 export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => {
-  const { firebaseUser, isAdmin, isAnapciwiRep } = useAuth();
+  const { firebaseUser, actorPublic, actorPrivate, isAdmin, isAnapciwiRep } = useAuth();
   const { logoUrl } = useBranding();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const memberPhoto = actorPublic?.photoUrl || actorPrivate?.photoUrl || '';
+  const memberShortName = actorPublic?.fullName?.trim().split(/\s+/)[0] || '';
 
   const navItems: Array<{ id: AppSection; label: string; show: boolean }> = [
     { id: 'accueil', label: 'Accueil', show: true },
@@ -86,9 +89,23 @@ export const TopBar: React.FC<TopBarProps> = ({ activeSection, onNavigate }) => 
           <button
             type="button"
             onClick={() => handleNav(firebaseUser ? 'espace' : 'inscription')}
-            className="px-3 sm:px-4 py-2 rounded-lg bg-[#FF8A00] text-[#050505] text-xs sm:text-sm font-semibold hover:bg-[#ff9c26] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+            className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-[#FF8A00] text-[#050505] text-xs sm:text-sm font-semibold hover:bg-[#ff9c26] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] max-w-[175px] sm:max-w-none"
           >
-            {firebaseUser ? 'Mon espace' : 'Rejoindre UAWB'}
+            {firebaseUser && memberPhoto && (
+              <img
+                src={memberPhoto}
+                alt={actorPublic?.fullName || 'Profil'}
+                referrerPolicy="no-referrer"
+                className="w-6 h-6 rounded object-cover border border-black/20 shrink-0"
+              />
+            )}
+            <span className="truncate">
+              {firebaseUser
+                ? memberShortName
+                  ? `Espace · ${memberShortName}`
+                  : 'Mon espace'
+                : 'Rejoindre UAWB'}
+            </span>
           </button>
 
           <button
