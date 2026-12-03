@@ -548,7 +548,7 @@ const MainShell: React.FC = () => {
             territories={territories}
             stations={stations}
             initialMode="register"
-            onComplete={() => handleNavigate('espace')}
+            onComplete={() => handleNavigate('accueil')}
             onOpenPrivacy={() => setPrivacyOpen(true)}
           />
         )}
@@ -559,7 +559,7 @@ const MainShell: React.FC = () => {
               territories={territories}
               stations={stations}
               initialMode="login"
-              onComplete={() => handleNavigate('espace')}
+              onComplete={() => handleNavigate('accueil')}
               onOpenPrivacy={() => setPrivacyOpen(true)}
             />
           ) : (

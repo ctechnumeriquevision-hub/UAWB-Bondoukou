@@ -54,6 +54,7 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
     registerWithCredentials,
     signInWithCredentials,
     sendPasswordReset,
+    logout,
     authError,
     clearAuthError,
   } = useAuth();
@@ -336,9 +337,19 @@ export const AuthRegistrationView: React.FC<AuthRegistrationViewProps> = ({
       });
 
       setSavedToast(true);
+      const phoneToPrefill = whatsappPhone;
+      const passToPrefill = password;
+      try {
+        await logout();
+      } catch {
+        // non-blocking
+      }
+      setLoginIdentifier(phoneToPrefill);
+      setLoginPassword(passToPrefill);
       setTimeout(() => {
-        onComplete();
-      }, 600);
+        setAuthMode('login');
+        setSavedToast(false);
+      }, 1000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Erreur lors de l'enregistrement.");
     } finally {
